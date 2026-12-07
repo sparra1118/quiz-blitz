@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Quiz Blitz</title>
+<title>PCC 101</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@500;700;800;900&display=swap" rel="stylesheet">
 <style>
@@ -55,7 +55,7 @@ input,select,textarea{font-size:16px;border:2px solid var(--line);border-radius:
 <section class="view on" id="home"><div class="wrap">
   <div class="hero">
     <div>
-      <h1 class="logo">Quiz Blitz</h1>
+      <h1 class="logo">PCC 101</h1>
       <p class="tag">Live quiz games for a room full of teams. The host puts questions on the big screen, every team answers from a phone, and the fastest right answers win.</p>
       <div class="tiles" aria-hidden="true">
         <div class="c0"><svg class="sh" viewBox="0 0 24 24"><path d="M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7L12 17.3 5.8 20.9l1.6-7L2 9.2l7.1-.6z"/></svg>Fast</div>
@@ -286,7 +286,7 @@ $('#edDel').onclick=()=>{
 };
 $('#edCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('#edJson').value);toast('Copied')}catch(e){$('#edJson').select();toast('Select all and copy')}};
 $('#edLoad').onclick=()=>{try{const o=JSON.parse($('#edJson').value);if(!Array.isArray(o.qs))throw 0;
- quizzes[sel].title=clean(o.title).slice(0,60)||'Imported quiz';quizzes[sel].qs=o.qs.map(q=>({t:String(q.t||'').slice(0,120),a:[0,1,2,3].map(j=>String((q.a||[])[j]||'').slice(0,75)),c:cArr(q),d:+q.d||20}));save();renderEdit();toast('Quiz loaded')}catch(e){toast('That text is not a quiz Quiz Blitz can read')}};
+ quizzes[sel].title=clean(o.title).slice(0,60)||'Imported quiz';quizzes[sel].qs=o.qs.map(q=>({t:String(q.t||'').slice(0,120),a:[0,1,2,3].map(j=>String((q.a||[])[j]||'').slice(0,75)),c:cArr(q),d:+q.d||20}));save();renderEdit();toast('Quiz loaded')}catch(e){toast('That text is not a quiz PCC 101 can read')}};
 $('#bEdit').onclick=()=>{renderEdit();show('edit')};
 $('#edBack').onclick=()=>{fillPick();show('home')};
 
