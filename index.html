@@ -12,7 +12,7 @@
    PICTURE: the game itself: PIN board, countdown ring, four coloured answer tiles with shapes.
    COLOUR and TYPE: cobalt stage, white cards, rose/amber/green/violet tiles; Lilita One + Nunito.
    LAYOUT: one centred stage per screen; host fills a projector, player fills a phone. */
-:root{color-scheme:light dark;--bg:light-dark(#560b12,#560b12);--bg2:light-dark(#330509,#330509);--card:light-dark(#fff,#161d45);--ink:light-dark(#12163a,#eef0ff);--mute:light-dark(#5b6188,#a3a9d6);--line:light-dark(#e3e6f5,#2a3263);--a0:#e0344c;--a1:#e08e00;--a2:#0f9e70;--a3:#7438df}
+:root{color-scheme:light dark;--bg:light-dark(#560b12,#560b12);--bg2:light-dark(#330509,#330509);--card:light-dark(#fff,#161d45);--ink:light-dark(#12163a,#eef0ff);--mute:light-dark(#5b6188,#a3a9d6);--line:light-dark(#e3e6f5,#2a3263);--a0:#7a1628;--a1:#c8a165;--a2:#2d4a2b;--a3:#3e2418}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:#fff;font:16px/1.5 Nunito,system-ui,sans-serif;min-height:100vh;overflow-x:clip}
 h1,h2,h3,.disp{font-family:'Lilita One',Nunito,system-ui,sans-serif;font-weight:400;margin:0;line-height:1.05;text-wrap:balance}
@@ -29,6 +29,7 @@ input,select,textarea{font-size:16px;border:2px solid var(--line);border-radius:
 .card{background:var(--card);color:var(--ink);border-radius:20px;padding:clamp(18px,3vw,28px);box-shadow:0 10px 0 var(--bg2)}
 .sh{width:1.4em;height:1.4em;flex:none;fill:#fff}
 .c0{background:var(--a0)}.c1{background:var(--a1)}.c2{background:var(--a2)}.c3{background:var(--a3)}
+.tile,.btns button,.tiles div{border:3px solid #c8a165}.tile.dim{border-color:rgba(200,161,101,.35)}.c1{color:#3e2418!important;text-shadow:none!important}.c1 .sh{fill:#3e2418}.tile.dim.c1{color:rgba(255,255,255,.65)!important}.tile.dim.c1 .sh{fill:rgba(255,255,255,.55)}
 .mute{color:var(--mute)}.small{font-size:13px}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#12163a;color:#fff;padding:12px 18px;border-radius:12px;font-weight:700;z-index:9;max-width:90vw;display:none}
