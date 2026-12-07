@@ -32,6 +32,7 @@ const server = http.createServer((req, res) => {
 
 const io = new Server(server, { maxHttpBufferSize: 1e6, pingInterval: 10000, pingTimeout: 20000 });
 const games = new Map(); // pin -> game
+let latestPin = null; // the big screen at /screen follows the newest game
 
 // ---------- helpers ----------
 const clean = (s, n) => String(s ?? '').replace(/[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁠-⁤﻿]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
@@ -71,6 +72,17 @@ function hostView(g) {
     players: g.sorted.map(p => ({ id: p.id, name: p.name, score: p.score, gained: p.gained, rank: p.rank, on: p.on, answered: !!p.ans, ok: p.ok })),
   };
 }
+function screenView(g) { // what the big screen shows: never the right answer before the reveal
+  const v = hostView(g);
+  if (v.q) v.q = { ...v.q, k: g.q.c.length, c: (g.ph === 'reveal' || g.ph === 'board') ? g.q.c : [] };
+  v.players = v.players.map(p => ({ ...p, id: '' }));
+  return v;
+}
+function toScreens(g) {
+  const v = screenView(g);
+  io.to('screen:' + g.pin).emit('screen:state', v);
+  if (g.pin === latestPin) io.to('screen:latest').emit('screen:state', v);
+}
 function playerView(g, p) {
   const q = g.q, reveal = g.ph === 'reveal' || g.ph === 'board';
   return {
@@ -85,12 +97,13 @@ function playerView(g, p) {
 function broadcast(g) {
   g.touched = Date.now();
   if (g.hostSock) io.to(g.hostSock).emit('host:state', hostView(g));
+  toScreens(g);
   for (const p of g.players.values()) if (p.sock) io.to(p.sock).emit('player:state', playerView(g, p));
 }
 let hostOnlyTimer = new Map();
 function hostUpdateSoon(g) { // cheap, throttled host refresh while answers stream in
   if (hostOnlyTimer.has(g.pin)) return;
-  hostOnlyTimer.set(g.pin, setTimeout(() => { hostOnlyTimer.delete(g.pin); if (g.hostSock) io.to(g.hostSock).emit('host:state', hostView(g)); }, 150));
+  hostOnlyTimer.set(g.pin, setTimeout(() => { hostOnlyTimer.delete(g.pin); if (g.hostSock) io.to(g.hostSock).emit('host:state', hostView(g)); toScreens(g); }, 150));
 }
 
 // ---------- game flow ----------
@@ -137,7 +150,7 @@ io.on('connection', sock => {
     const qz = sanitizeQuiz(quiz);
     if (!qz.qs.length) return cb({ error: 'This quiz has no complete questions.' });
     const g = { pin: newPin(), hostToken: token(), hostSock: sock.id, title: qz.title, qs: qz.qs, ph: 'lobby', qi: -1, q: null, cnt: [0, 0, 0, 0], players: new Map(), sorted: [], touched: Date.now() };
-    games.set(g.pin, g); role = 'host'; game = g;
+    games.set(g.pin, g); role = 'host'; game = g; latestPin = g.pin;
     cb({ pin: g.pin, hostToken: g.hostToken });
     broadcast(g);
   });
@@ -175,7 +188,16 @@ io.on('connection', sock => {
     if (!isHost()) return;
     clearTimeout(game.timer);
     for (const p of game.players.values()) if (p.sock) io.to(p.sock).emit('player:ended');
+    io.to('screen:' + game.pin).emit('screen:state', null);
+    if (latestPin === game.pin) { latestPin = null; io.to('screen:latest').emit('screen:state', null); }
     games.delete(game.pin); game = null; role = null;
+  });
+
+  sock.on('screen:watch', ({ pin } = {}) => {
+    const p = String(pin || '').replace(/\D/g, '').slice(0, 6);
+    sock.join(p ? 'screen:' + p : 'screen:latest');
+    const g = games.get(p || latestPin);
+    sock.emit('screen:state', g ? screenView(g) : null);
   });
 
   sock.on('player:join', ({ pin, name } = {}, cb) => {
@@ -229,7 +251,7 @@ io.on('connection', sock => {
 
 setInterval(() => {
   const now = Date.now();
-  for (const [pin, g] of games) if (now - g.touched > GAME_TTL_MS) { clearTimeout(g.timer); games.delete(pin); }
+  for (const [pin, g] of games) if (now - g.touched > GAME_TTL_MS) { clearTimeout(g.timer); games.delete(pin); if (latestPin === pin) latestPin = null; }
 }, 60e3);
 
 server.listen(PORT, () => console.log(`Quiz Blitz running on http://localhost:${PORT}`));
