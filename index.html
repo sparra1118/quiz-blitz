@@ -133,7 +133,7 @@ details.io textarea{min-height:140px;font-family:ui-monospace,monospace;font-siz
     </details>
   </div>
   <div id="edBody"></div>
-  <div class="row"><button class="pri" id="edAdd" type="button" style="background:#fff;color:#12163a">+ Add question</button><span class="small">Changes save in this browser automatically. Tick the box next to each right answer (tick more than one if several are correct).</span></div>
+  <div class="row"><button class="pri" id="edAdd" type="button" style="background:#fff;color:#12163a">+ Add question</button><span class="small">Changes save in this browser automatically. Tick the box next to each right answer. Tick more than one and teams must pick all of them.</span></div>
 </div></section>
 
 <!-- HOST -->
@@ -198,6 +198,8 @@ details.io textarea{min-height:140px;font-family:ui-monospace,monospace;font-siz
 .btns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;flex:1;min-height:52vh}
 .btns button{color:#fff;border-radius:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;font-size:clamp(16px,4vw,22px);font-weight:900;text-shadow:0 1px 2px rgba(0,0,0,.25);min-height:110px}
 .btns button .sh{width:2.4em;height:2.4em}
+.btns button{position:relative}.btns button.sel{outline:6px solid #fff;outline-offset:-10px;transform:scale(.95)}.btns button.sel::after{content:'✓';position:absolute;top:12px;right:16px;font-size:30px}
+#pSubmit{font-size:20px;min-height:56px}
 .res{border-radius:20px;padding:28px 20px;box-shadow:0 8px 0 rgba(0,0,0,.2)}
 .res.ok{background:var(--a2)}.res.bad{background:var(--a0)}.res.none{background:rgba(255,255,255,.14)}
 .pill{display:inline-block;background:rgba(0,0,0,.22);border-radius:999px;padding:6px 16px;font-weight:900;margin-top:10px}
@@ -332,7 +334,7 @@ function hostRender(){
  }else if(st.ph==='ready'){
   S.innerHTML=`<div class="board"><h2>Question ${st.qi+1} of ${st.n}</h2><div class="qtext disp">${esc(q.t)}</div></div>`;
  }else if(st.ph==='q'){
-  S.innerHTML=`<div class="qtext disp">${esc(q.t)}</div>
+  S.innerHTML=`<div class="qtext disp">${esc(q.t)}</div>${q.c.length>1?`<p style="text-align:center;font-weight:900;font-size:22px;margin:12px 0 0">Select ${q.c.length} answers</p>`:''}
   <div class="mid"><div class="ring" id="hRing"><span class="disp" id="hLeft">${q.d}</span></div><div></div><div class="got"><div class="disp">${st.answered} / ${pl.filter(p=>p.on).length}</div><div style="font-weight:800">answered</div></div></div>
   ${tiles(q)}
   <div class="anslist">${pl.map(p=>`<span class="${p.answered?'y':''}">${esc(p.name)}</span>`).join('')}</div>
@@ -391,20 +393,23 @@ function playRender(){
  if(ph==='lobby'){S.innerHTML=`<h2 class="big">You're in!</h2><p style="font-size:19px;font-weight:700">Look for <b>${esc(me.name)}</b> on the big screen.<br>The game starts soon.</p><div class="spin"></div>`;return}
  if(ph==='ready'&&q){S.innerHTML=`<p style="font-weight:800;margin:0">Question ${qi+1} of ${n}</p><h2 class="big">Get ready…</h2><p class="pq">${esc(q.t)}</p>`;return}
  if(ph==='q'&&q){
-  if(me.ans!=null){S.innerHTML=`<div class="spin"></div><h2 class="big">Locked in</h2><p style="font-weight:700">You picked <b>${esc(q.a[me.ans])}</b>. Waiting for the other teams…</p>`;return}
-  const D=q.d*1000;
-  S.innerHTML=`<p class="pq" style="margin:0">${esc(q.t)}</p><div class="tbar"><i id="pBar"></i></div>
-  <div class="btns">${q.a.map((t,j)=>t?`<button type="button" class="c${j}" data-c="${j}" aria-label="${NAMES[j]}: ${esc(t)}">${shape(j)}<span>${esc(t)}</span></button>`:'').join('')}</div>`;
-  const bar=$('#pBar'),upd=()=>{const left=Math.max(0,st.rem-(performance.now()-st.recv));if(bar)bar.style.transform=`scaleX(${left/D})`;if(left<=0){clearInterval(pTimer);S.querySelectorAll('.btns button').forEach(b=>b.disabled=true)}};
+  if(me.ans!=null){S.innerHTML=`<div class="spin"></div><h2 class="big">Locked in</h2><p style="font-weight:700">You picked <b>${[].concat(me.ans).map(j=>esc(q.a[j])).join(' and ')}</b>. Waiting for the other teams…</p>`;return}
+  const D=q.d*1000,k=q.k||1,picked=new Set();
+  S.innerHTML=`<p class="pq" style="margin:0">${esc(q.t)}</p>${k>1?`<p style="margin:0;font-weight:900;font-size:18px">Select ${k} answers, then press Submit</p>`:''}<div class="tbar"><i id="pBar"></i></div>
+  <div class="btns">${q.a.map((t,j)=>t?`<button type="button" class="c${j}" data-c="${j}" aria-label="${NAMES[j]}: ${esc(t)}">${shape(j)}<span>${esc(t)}</span></button>`:'').join('')}</div>${k>1?'<button type="button" class="pri" id="pSubmit" disabled>Submit</button>':''}`;
+  const bar=$('#pBar'),upd=()=>{const left=Math.max(0,st.rem-(performance.now()-st.recv));if(bar)bar.style.transform=`scaleX(${left/D})`;if(left<=0){clearInterval(pTimer);S.querySelectorAll('button').forEach(b=>b.disabled=true)}};
   upd();pTimer=setInterval(upd,100);
+  const send=c=>{S.querySelectorAll('button').forEach(x=>x.disabled=true);if(mode==='practice')practiceCtl.answer(c);else sock.emit('player:answer',{qi,c:k>1?c:c[0]})};
   S.querySelectorAll('.btns button').forEach(b=>b.onclick=()=>{
-   const c=+b.dataset.c;S.querySelectorAll('.btns button').forEach(x=>x.disabled=true);
-   if(mode==='practice')practiceCtl.answer(c);else sock.emit('player:answer',{qi,c});
+   const c=+b.dataset.c;
+   if(k>1){picked.has(c)?picked.delete(c):picked.add(c);b.classList.toggle('sel',picked.has(c));$('#pSubmit').disabled=picked.size!==k;return}
+   send([c]);
   });
+  if(k>1)$('#pSubmit').onclick=()=>send([...picked]);
   return;
  }
  if((ph==='reveal'||ph==='board')&&q){
-  const right=(Array.isArray(st.cor)?st.cor:[st.cor]).map(j=>esc(q.a[j])).join(' or ');let cls='none',head="Time's up",sub=`The answer was <b>${right}</b>.`;
+  const right=(Array.isArray(st.cor)?st.cor:[st.cor]).map(j=>esc(q.a[j])).join(' and ');let cls='none',head="Time's up",sub=`The answer was <b>${right}</b>.`;
   if(me.ok){cls='ok';head='Correct!';sub=`+${me.gained} points${me.streak>1?` · answer streak ${me.streak}`:''}`}
   else if(me.ans!=null){cls='bad';head='Not quite';sub=`The answer was <b>${right}</b>.`}
   S.innerHTML=`<div class="res ${cls}"><h2 class="big">${head}</h2><p style="font-size:18px;font-weight:700;margin:10px 0 0">${sub}</p><span class="pill">${ordinal(me.rank)} of ${me.total} · ${me.score} pts</span></div>
@@ -436,11 +441,11 @@ function practice(){
  const X={qi:-1,score:0,streak:0,gained:0,ok:false,ans:null,t0:0,to:null,done:false};
  const title=clean(qz.title).slice(0,60);
  const st=(ph)=>{const q=qs[X.qi];return{ph,qi:X.qi,n:qs.length,title,recv:performance.now(),rem:ph==='q'?q.d*1000-(performance.now()-X.t0):0,
-  q:q&&ph!=='end'?{t:q.t,a:ph==='ready'?[]:q.a,d:q.d}:null,cor:q?q.c:null,
+  q:q&&ph!=='end'?{t:q.t,a:ph==='ready'?[]:q.a,d:q.d,k:q.c.length}:null,cor:q?q.c:null,
   me:{name:'You',score:X.score,gained:X.gained,ok:X.ok,rank:1,streak:X.streak,ans:X.ans,total:1},top:[['You',X.score]]}};
  const set=ph=>{PS=st(ph);playRender()};
  const reveal=()=>{if(X.done)return;X.done=true;clearTimeout(X.to);const q=qs[X.qi],D=q.d*1000;
-  if(q.c.includes(X.ans)){X.streak++;X.ok=true;X.gained=Math.round(1000*(1-Math.min(X.ms,D)/D/2))+Math.min(100*(X.streak-1),500);X.score+=X.gained}else{X.streak=0;X.ok=false;X.gained=0}
+  if(X.ans&&X.ans.length===q.c.length&&X.ans.every(j=>q.c.includes(j))){X.streak++;X.ok=true;X.gained=Math.round(1000*(1-Math.min(X.ms,D)/D/2))+Math.min(100*(X.streak-1),500);X.score+=X.gained}else{X.streak=0;X.ok=false;X.gained=0}
   set('reveal')};
  practiceCtl={
   answer:c=>{if(X.ans!=null||X.done)return;X.ans=c;X.ms=performance.now()-X.t0;set('q');clearTimeout(X.to);X.to=setTimeout(reveal,700)},
