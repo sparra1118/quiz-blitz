@@ -75,7 +75,7 @@ function playerView(g, p) {
   const q = g.q, reveal = g.ph === 'reveal' || g.ph === 'board';
   return {
     pin: g.pin, title: g.title, ph: g.ph, qi: g.qi, n: g.qs.length,
-    q: q && g.ph !== 'lobby' && g.ph !== 'end' ? { t: q.t, a: g.ph === 'ready' ? [] : q.a, d: q.d } : null,
+    q: q && g.ph !== 'lobby' && g.ph !== 'end' ? { t: q.t, a: g.ph === 'ready' ? [] : q.a, d: q.d, k: q.c.length } : null,
     cor: reveal ? q.c : null,
     rem: remaining(g),
     me: { name: p.name, score: p.score, gained: p.gained, ok: p.ok, rank: p.rank, streak: p.streak, ans: p.ans ? p.ans.c : (p.lastAns && p.lastAns.qi === g.qi ? p.lastAns.c : null), total: g.players.size },
@@ -113,8 +113,8 @@ function reveal(g) {
   const q = g.q, D = q.d * 1000;
   g.ph = 'reveal'; g.cnt = [0, 0, 0, 0];
   for (const p of g.players.values()) {
-    if (p.ans) g.cnt[p.ans.c]++;
-    if (p.ans && q.c.includes(p.ans.c)) {
+    if (p.ans) p.ans.c.forEach(j => g.cnt[j]++);
+    if (p.ans && p.ans.c.length === q.c.length && p.ans.c.every(j => q.c.includes(j))) {
       p.streak++; p.ok = true;
       p.gained = Math.round(1000 * (1 - Math.min(p.ans.ms, D) / D / 2)) + Math.min(100 * (p.streak - 1), 500);
       p.score += p.gained;
@@ -207,8 +207,10 @@ io.on('connection', sock => {
     if (role !== 'player' || !game || !me || !game.players.has(me.id)) return;
     const g = game;
     if (g.ph !== 'q' || qi !== g.qi || me.ans) return;
-    if (!Number.isInteger(c) || c < 0 || c > 3 || !g.q.a[c]) return;
-    me.ans = { c, ms: Date.now() - g.t0 };
+    const picks = [...new Set(Array.isArray(c) ? c : [c])];
+    if (!picks.length || picks.some(v => !Number.isInteger(v) || v < 0 || v > 3 || !g.q.a[v])) return;
+    if (picks.length !== g.q.c.length) return; // multi-answer questions need exactly that many picks
+    me.ans = { c: picks, ms: Date.now() - g.t0 };
     io.to(sock.id).emit('player:state', playerView(g, me));
     hostUpdateSoon(g);
     checkAllAnswered(g);
