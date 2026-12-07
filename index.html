@@ -146,6 +146,7 @@ details.io textarea{min-height:140px;font-family:ui-monospace,monospace;font-siz
 .chips{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:20px auto;max-width:1000px;min-height:60px}
 .chip{background:rgba(255,255,255,.14);color:#fff;box-shadow:none;border-radius:999px;padding:8px 18px;font-weight:900;font-size:19px;animation:pop .3s ease-out;min-height:40px}
 .chip.arm{background:var(--a0)}.chip.off{opacity:.45}
+body.scr #hEnd{display:none}body.scr .chip{pointer-events:none}@media(min-width:1600px){body.scr .wrap{zoom:1.4}}
 .lobtop{display:flex;gap:clamp(16px,3vw,36px);justify-content:center;align-items:center;flex-wrap:wrap}
 .qr{background:#fff;padding:12px;border-radius:16px;box-shadow:0 10px 0 var(--bg2);line-height:0}
 .qr svg{width:clamp(130px,16vw,190px);height:auto;display:block}
@@ -292,9 +293,14 @@ $('#edBack').onclick=()=>{fillPick();show('home')};
 
 /* ---------- connection ---------- */
 const sock=io({transports:['websocket','polling']});
-let mode=null; // 'host' | 'player' | 'practice'
+let mode=null; // 'host' | 'player' | 'practice' | 'screen'
+const isScreen=/^\/screen\/?$/.test(location.pathname),screenPin=(new URLSearchParams(location.search).get('pin')||'').replace(/\D/g,'').slice(0,6);
+function waitScreen(){return '<div class="lob" style="padding-top:12vh"><h1 class="logo">PCC 101</h1><p style="font-size:clamp(20px,2.4vw,30px);font-weight:800;margin-top:20px">Waiting for the host to start a game…</p></div>'}
+if(isScreen){mode='screen';document.body.classList.add('scr');show('host');$('#hStage').innerHTML=waitScreen()}
+sock.on('screen:state',st=>{if(mode!=='screen')return;if(!st){HS=null;clearInterval(hTimer);$('#hInfo').textContent='';$('#hStage').innerHTML=waitScreen();return}HS=st;HS.recv=performance.now();hostRender()});
 sock.on('connect',()=>{
  $('#status').textContent='Teams join at this website with the game PIN. No accounts needed.';
+ if(mode==='screen'){sock.emit('screen:watch',{pin:screenPin});return}
  const h=store.get('qb.host',null,true),p=store.get('qb.player',null);
  if(mode==='host'||(!mode&&h)){if(h)sock.emit('host:rejoin',h,r=>{if(r&&r.ok){mode='host';show('host')}else{store.del('qb.host',true);if(mode==='host'){mode=null;toast('That game has ended.');show('home')}}})}
  else if(mode==='player'||(!mode&&p)){if(p)sock.emit('player:rejoin',p,r=>{if(r&&r.ok){mode='player';$('#pName').textContent=r.name;show('play')}else{store.del('qb.player');if(mode==='player'){mode=null;toast('That game has ended.');show('home')}}})}
@@ -327,7 +333,7 @@ function hostRender(){
    <h2 style="margin-top:10px">${pl.length} ${pl.length===1?'team':'teams'} joined</h2>
    <div class="chips">${pl.map(p=>`<button type="button" class="chip ${p.on?'':'off'} ${kickArm.id===p.id?'arm':''}" data-kick="${esc(p.id)}" title="Tap twice to remove">${esc(p.name)}</button>`).join('')||'<span style="opacity:.75;font-weight:700">Waiting for teams…</span>'}</div>
    <div class="ctl"><button class="pri" id="hGo" ${pl.length?'':'disabled'}>Start game</button></div>
-   <p class="small" style="opacity:.8;margin-top:18px">Tap a team name twice to remove it. Keep this tab open while you play; if it closes, open the site again in the same tab to pick up where you left off.</p></div>`;
+   <p class="small" style="opacity:.8;margin-top:18px">Tap a team name twice to remove it. Keep this tab open while you play; if it closes, open the site again in the same tab to pick up where you left off.</p><p class="small" style="opacity:.8">Big screen link (for ProPresenter): <b>${esc(joinUrl())}/screen</b></p></div>`;
   const url=joinUrl()+'/?pin='+st.pin;
   try{const qr=qrcode(0,'M');qr.addData(url);qr.make();$('#qr').innerHTML=qr.createSvgTag({cellSize:6,margin:0,scalable:true})}catch(e){$('#qr').style.display='none'}
   $('#hGo').onclick=()=>sock.emit('host:start');
@@ -336,7 +342,7 @@ function hostRender(){
  }else if(st.ph==='ready'){
   S.innerHTML=`<div class="board"><h2>Question ${st.qi+1} of ${st.n}</h2><div class="qtext disp">${esc(q.t)}</div></div>`;
  }else if(st.ph==='q'){
-  S.innerHTML=`<div class="qtext disp">${esc(q.t)}</div>${q.c.length>1?`<p style="text-align:center;font-weight:900;font-size:22px;margin:12px 0 0">Select ${q.c.length} answers</p>`:''}
+  S.innerHTML=`<div class="qtext disp">${esc(q.t)}</div>${(q.k||q.c.length)>1?`<p style="text-align:center;font-weight:900;font-size:22px;margin:12px 0 0">Select ${q.k||q.c.length} answers</p>`:''}
   <div class="mid"><div class="ring" id="hRing"><span class="disp" id="hLeft">${q.d}</span></div><div></div><div class="got"><div class="disp">${st.answered} / ${pl.filter(p=>p.on).length}</div><div style="font-weight:800">answered</div></div></div>
   ${tiles(q)}
   <div class="anslist">${pl.map(p=>`<span class="${p.answered?'y':''}">${esc(p.name)}</span>`).join('')}</div>
@@ -365,6 +371,7 @@ function hostRender(){
   $('#hCopy').onclick=async()=>{const txt=`${st.title} results\n`+pl.map(p=>`${p.rank}. ${p.name} - ${p.score}`).join('\n');try{await navigator.clipboard.writeText(txt);toast('Results copied')}catch(e){toast('Could not copy here')}};
   $('#hHome').onclick=hostClose;
  }
+ if(mode==='screen')S.querySelectorAll('.ctl,p.small').forEach(e=>e.remove());
 }
 function hostClose(){sock.emit('host:end');store.del('qb.host',true);mode=null;HS=null;clearInterval(hTimer);fillPick();show('home')}
 let endArm=0;
