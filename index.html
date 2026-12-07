@@ -226,21 +226,9 @@ const uid=()=>Math.random().toString(36).slice(2,9);
 const ordinal=n=>{n=n|0;const s=['th','st','nd','rd'],v=n%100;return n+(s[(v-20)%10]||s[v]||s[0])};
 
 /* ---------- quizzes (saved in this browser) ---------- */
-const SAMPLE=[
- {id:'s1',title:'World Trivia (sample)',qs:[
-  {t:'Which planet is known as the Red Planet?',a:['Venus','Mars','Jupiter','Mercury'],c:1,d:20},
-  {t:'How many continents are there on Earth?',a:['5','6','7','8'],c:2,d:20},
-  {t:'What is the largest ocean on Earth?',a:['Atlantic','Indian','Arctic','Pacific'],c:3,d:20},
-  {t:'Which gas do plants take in from the air to make food?',a:['Oxygen','Carbon dioxide','Nitrogen','Helium'],c:1,d:20},
-  {t:'True or false: an octopus has three hearts.',a:['True','False','',''],c:0,d:10},
-  {t:'What is the hardest natural substance?',a:['Gold','Iron','Diamond','Quartz'],c:2,d:20}]},
- {id:'s2',title:'Math Sprint (sample)',qs:[
-  {t:'7 × 8 = ?',a:['54','56','63','48'],c:1,d:10},
-  {t:'What is 15% of 200?',a:['15','20','30','35'],c:2,d:20},
-  {t:'Which of these is a prime number?',a:['21','27','29','33'],c:2,d:20},
-  {t:'What is the square root of 144?',a:['11','12','13','14'],c:1,d:10}]}];
 let quizzes=store.get('qb.quizzes',null);
-if(!Array.isArray(quizzes)||!quizzes.length)quizzes=JSON.parse(JSON.stringify(SAMPLE));
+if(Array.isArray(quizzes))quizzes=quizzes.filter(q=>q&&!(/^s[12]$/.test(q.id)&&/\(sample\)$/.test(q.title||'')));
+if(!Array.isArray(quizzes)||!quizzes.length)quizzes=[{id:uid(),title:'My quiz',qs:[{t:'',a:['','','',''],c:0,d:10}]}];
 let sel=Math.max(0,Math.min(store.get('qb.sel',0)|0,quizzes.length-1));
 const save=()=>{store.set('qb.quizzes',quizzes);store.set('qb.sel',sel)};
 const TIMES=[5,10,20,30,60,90,120];
