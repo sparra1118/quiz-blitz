@@ -1,0 +1,16 @@
+{
+  "name": "quiz-blitz",
+  "version": "1.0.0",
+  "description": "Live quiz game: host on a big screen, teams answer from their phones with a PIN.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "socket.io": "4.8.1"
+  },
+  "license": "MIT"
+}

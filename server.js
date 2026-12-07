@@ -1,0 +1,233 @@
+// Quiz Blitz — live quiz server.
+// The host's browser sends a quiz, gets a PIN; teams join with the PIN.
+// All timing and scoring happens here so every team is treated the same.
+
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const { Server } = require('socket.io');
+
+const PORT = process.env.PORT || 3000;
+const PUBLIC = __dirname;
+const SERVED = new Set(['/index.html', '/qrcode.js']); // only the website files are served
+const READY_MS = 3000;          // "get ready" pause before answers open
+const MAX_PLAYERS = 200;
+const GAME_TTL_MS = 6 * 3600e3; // forget games idle this long
+
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json' };
+
+const server = http.createServer((req, res) => {
+  let url = decodeURIComponent((req.url || '/').split('?')[0]);
+  if (url === '/healthz') { res.writeHead(200); return res.end('ok'); }
+  if (url === '/' || !path.extname(url)) url = '/index.html';
+  if (!SERVED.has(url)) { res.writeHead(404); return res.end('Not found'); }
+  const file = path.join(PUBLIC, url);
+  fs.readFile(file, (err, data) => {
+    if (err) { res.writeHead(404); return res.end('Not found'); }
+    res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
+    res.end(data);
+  });
+});
+
+const io = new Server(server, { maxHttpBufferSize: 1e6, pingInterval: 10000, pingTimeout: 20000 });
+const games = new Map(); // pin -> game
+
+// ---------- helpers ----------
+const clean = (s, n) => String(s ?? '').replace(/[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁠-⁤﻿]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
+const token = () => crypto.randomBytes(16).toString('hex');
+function newPin() {
+  for (let i = 0; i < 1000; i++) { const p = String(100000 + crypto.randomInt(900000)); if (!games.has(p)) return p; }
+  throw new Error('no pins');
+}
+function sanitizeQuiz(q) {
+  const qs = (Array.isArray(q?.qs) ? q.qs : []).slice(0, 200).map(x => ({
+    t: clean(x?.t, 120),
+    a: [0, 1, 2, 3].map(j => clean(x?.a?.[j], 75)),
+    c: Math.max(0, Math.min(3, x?.c | 0)),
+    d: [5, 10, 20, 30, 60, 90, 120].includes(+x?.d) ? +x.d : 20,
+  })).filter(x => x.t && x.a[x.c] && x.a.filter(Boolean).length >= 2);
+  return { title: clean(q?.title, 60) || 'Quiz', qs };
+}
+const online = g => [...g.players.values()].filter(p => p.on);
+
+function rank(g) {
+  const s = [...g.players.values()].sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
+  let r = 0, prev = null;
+  s.forEach((p, i) => { if (p.score !== prev) { r = i + 1; prev = p.score; } p.rank = r; });
+  g.sorted = s;
+}
+
+// ---------- state sent out ----------
+function remaining(g) { return g.ph === 'q' ? Math.max(0, g.endsAt - Date.now()) : 0; }
+
+function hostView(g) {
+  const q = g.q;
+  return {
+    pin: g.pin, title: g.title, ph: g.ph, qi: g.qi, n: g.qs.length,
+    q: q ? { t: q.t, a: q.a, c: q.c, d: q.d } : null,
+    rem: remaining(g), cnt: g.cnt,
+    answered: [...g.players.values()].filter(p => p.ans).length,
+    players: g.sorted.map(p => ({ id: p.id, name: p.name, score: p.score, gained: p.gained, rank: p.rank, on: p.on, answered: !!p.ans, ok: p.ok })),
+  };
+}
+function playerView(g, p) {
+  const q = g.q, reveal = g.ph === 'reveal' || g.ph === 'board';
+  return {
+    pin: g.pin, title: g.title, ph: g.ph, qi: g.qi, n: g.qs.length,
+    q: q && g.ph !== 'lobby' && g.ph !== 'end' ? { t: q.t, a: g.ph === 'ready' ? [] : q.a, d: q.d } : null,
+    cor: reveal ? q.c : null,
+    rem: remaining(g),
+    me: { name: p.name, score: p.score, gained: p.gained, ok: p.ok, rank: p.rank, streak: p.streak, ans: p.ans ? p.ans.c : (p.lastAns && p.lastAns.qi === g.qi ? p.lastAns.c : null), total: g.players.size },
+    top: g.ph === 'board' || g.ph === 'end' ? g.sorted.slice(0, 5).map(x => [x.name, x.score]) : null,
+  };
+}
+function broadcast(g) {
+  g.touched = Date.now();
+  if (g.hostSock) io.to(g.hostSock).emit('host:state', hostView(g));
+  for (const p of g.players.values()) if (p.sock) io.to(p.sock).emit('player:state', playerView(g, p));
+}
+let hostOnlyTimer = new Map();
+function hostUpdateSoon(g) { // cheap, throttled host refresh while answers stream in
+  if (hostOnlyTimer.has(g.pin)) return;
+  hostOnlyTimer.set(g.pin, setTimeout(() => { hostOnlyTimer.delete(g.pin); if (g.hostSock) io.to(g.hostSock).emit('host:state', hostView(g)); }, 150));
+}
+
+// ---------- game flow ----------
+function nextQ(g) {
+  clearTimeout(g.timer);
+  g.qi++;
+  if (g.qi >= g.qs.length) { g.ph = 'end'; g.q = null; rank(g); return broadcast(g); }
+  g.q = g.qs[g.qi]; g.ph = 'ready'; g.cnt = [0, 0, 0, 0];
+  for (const p of g.players.values()) { p.ans = null; p.gained = 0; p.ok = false; }
+  broadcast(g);
+  g.timer = setTimeout(() => {
+    g.ph = 'q'; g.t0 = Date.now(); g.endsAt = g.t0 + g.q.d * 1000;
+    broadcast(g);
+    g.timer = setTimeout(() => reveal(g), g.q.d * 1000 + 300); // small grace for network lag
+  }, READY_MS);
+}
+function reveal(g) {
+  if (g.ph !== 'q') return;
+  clearTimeout(g.timer);
+  const q = g.q, D = q.d * 1000;
+  g.ph = 'reveal'; g.cnt = [0, 0, 0, 0];
+  for (const p of g.players.values()) {
+    if (p.ans) g.cnt[p.ans.c]++;
+    if (p.ans && p.ans.c === q.c) {
+      p.streak++; p.ok = true;
+      p.gained = Math.round(1000 * (1 - Math.min(p.ans.ms, D) / D / 2)) + Math.min(100 * (p.streak - 1), 500);
+      p.score += p.gained;
+    } else { p.streak = 0; p.ok = false; p.gained = 0; }
+    p.lastAns = p.ans ? { qi: g.qi, c: p.ans.c } : null;
+  }
+  rank(g); broadcast(g);
+}
+function checkAllAnswered(g) {
+  const on = online(g);
+  if (g.ph === 'q' && on.length && on.every(p => p.ans)) reveal(g);
+}
+
+// ---------- sockets ----------
+io.on('connection', sock => {
+  let role = null, game = null, me = null;
+
+  sock.on('host:create', (quiz, cb) => {
+    if (typeof cb !== 'function') return;
+    const qz = sanitizeQuiz(quiz);
+    if (!qz.qs.length) return cb({ error: 'This quiz has no complete questions.' });
+    const g = { pin: newPin(), hostToken: token(), hostSock: sock.id, title: qz.title, qs: qz.qs, ph: 'lobby', qi: -1, q: null, cnt: [0, 0, 0, 0], players: new Map(), sorted: [], touched: Date.now() };
+    games.set(g.pin, g); role = 'host'; game = g;
+    cb({ pin: g.pin, hostToken: g.hostToken });
+    broadcast(g);
+  });
+
+  sock.on('host:rejoin', ({ pin, hostToken } = {}, cb) => {
+    const g = games.get(String(pin));
+    if (!g || g.hostToken !== hostToken) return typeof cb === 'function' && cb({ error: 'Game not found' });
+    g.hostSock = sock.id; role = 'host'; game = g;
+    typeof cb === 'function' && cb({ ok: true });
+    broadcast(g);
+  });
+
+  const isHost = () => role === 'host' && game && game.hostSock === sock.id;
+  sock.on('host:start', () => { if (isHost() && (game.ph === 'lobby' || game.ph === 'board')) nextQ(game); });
+  sock.on('host:next', () => {
+    if (!isHost()) return;
+    if (game.ph === 'reveal') { game.ph = 'board'; broadcast(game); }
+    else if (game.ph === 'board' || game.ph === 'lobby') nextQ(game);
+  });
+  sock.on('host:skip', () => { if (isHost()) reveal(game); });
+  sock.on('host:kick', id => {
+    if (!isHost()) return;
+    const p = game.players.get(String(id)); if (!p) return;
+    game.players.delete(p.id);
+    if (p.sock) io.to(p.sock).emit('player:kicked');
+    rank(game); broadcast(game); checkAllAnswered(game);
+  });
+  sock.on('host:again', () => {
+    if (!isHost()) return;
+    clearTimeout(game.timer);
+    for (const p of game.players.values()) Object.assign(p, { score: 0, streak: 0, gained: 0, ok: false, ans: null, lastAns: null });
+    game.qi = -1; game.q = null; game.ph = 'lobby'; rank(game); broadcast(game);
+  });
+  sock.on('host:end', () => {
+    if (!isHost()) return;
+    clearTimeout(game.timer);
+    for (const p of game.players.values()) if (p.sock) io.to(p.sock).emit('player:ended');
+    games.delete(game.pin); game = null; role = null;
+  });
+
+  sock.on('player:join', ({ pin, name } = {}, cb) => {
+    if (typeof cb !== 'function') return;
+    const g = games.get(String(pin || '').trim());
+    if (!g) return cb({ error: 'No game with that PIN. Check the host screen.' });
+    const nm = clean(name, 20);
+    if (!nm) return cb({ error: 'Enter a team name.' });
+    const taken = [...g.players.values()].find(p => p.name.toLowerCase() === nm.toLowerCase());
+    if (taken) return cb({ error: 'That name is taken. Pick another.' });
+    if (g.players.size >= MAX_PLAYERS) return cb({ error: 'This game is full.' });
+    const p = { id: token().slice(0, 10), token: token(), name: nm, score: 0, streak: 0, gained: 0, ok: false, rank: 0, ans: null, sock: sock.id, on: true };
+    g.players.set(p.id, p); role = 'player'; game = g; me = p;
+    rank(g);
+    cb({ ok: true, token: p.token, id: p.id });
+    broadcast(g);
+  });
+
+  sock.on('player:rejoin', ({ pin, token: t } = {}, cb) => {
+    const g = games.get(String(pin || ''));
+    const p = g && [...g.players.values()].find(x => x.token === t);
+    if (!p) return typeof cb === 'function' && cb({ error: 'gone' });
+    p.sock = sock.id; p.on = true; role = 'player'; game = g; me = p;
+    typeof cb === 'function' && cb({ ok: true, name: p.name });
+    broadcast(g);
+  });
+
+  sock.on('player:answer', ({ qi, c } = {}) => {
+    if (role !== 'player' || !game || !me || !game.players.has(me.id)) return;
+    const g = game;
+    if (g.ph !== 'q' || qi !== g.qi || me.ans) return;
+    if (!Number.isInteger(c) || c < 0 || c > 3 || !g.q.a[c]) return;
+    me.ans = { c, ms: Date.now() - g.t0 };
+    io.to(sock.id).emit('player:state', playerView(g, me));
+    hostUpdateSoon(g);
+    checkAllAnswered(g);
+  });
+
+  sock.on('disconnect', () => {
+    if (!game) return;
+    if (role === 'player' && me && me.sock === sock.id) {
+      me.on = false; me.sock = null;
+      hostUpdateSoon(game);
+      checkAllAnswered(game);
+    }
+    if (role === 'host' && game.hostSock === sock.id) game.hostSock = null; // game keeps running; host can rejoin
+  });
+});
+
+setInterval(() => {
+  const now = Date.now();
+  for (const [pin, g] of games) if (now - g.touched > GAME_TTL_MS) { clearTimeout(g.timer); games.delete(pin); }
+}, 60e3);
+
+server.listen(PORT, () => console.log(`Quiz Blitz running on http://localhost:${PORT}`));
