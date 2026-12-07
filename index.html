@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>PCC 101</title>
+<title>Purpose Team Night 2026</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@500;700;800;900&display=swap" rel="stylesheet">
 <style>
@@ -41,7 +41,7 @@ input,select,textarea{font-size:16px;border:2px solid var(--line);border-radius:
 <!-- HOME -->
 <style>
 .hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(20px,4vw,48px);align-items:center;min-height:min(78vh,720px)}
-.logo{font-size:clamp(56px,10vw,120px);line-height:.9;text-shadow:0 6px 0 var(--bg2)}
+.logo{font-size:clamp(44px,6.5vw,88px);line-height:.9;text-shadow:0 6px 0 var(--bg2)}
 .tag{font-size:clamp(18px,2vw,22px);font-weight:700;max-width:30em;opacity:.92;margin:14px 0 22px}
 .tiles{display:grid;grid-template-columns:1fr 1fr;gap:12px;max-width:520px}
 .tiles div{border-radius:16px;padding:18px;display:flex;gap:12px;align-items:center;font-weight:900;font-size:clamp(15px,1.8vw,19px);box-shadow:0 6px 0 rgba(0,0,0,.22)}
@@ -55,7 +55,7 @@ input,select,textarea{font-size:16px;border:2px solid var(--line);border-radius:
 <section class="view on" id="home"><div class="wrap">
   <div class="hero">
     <div>
-      <h1 class="logo">PCC 101</h1>
+      <h1 class="logo">Purpose Team Night 2026</h1>
       <p class="tag">Live quiz games for a room full of teams. The host puts questions on the big screen, every team answers from a phone, and the fastest right answers win.</p>
       <div class="tiles" aria-hidden="true">
         <div class="c0"><svg class="sh" viewBox="0 0 24 24"><path d="M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7L12 17.3 5.8 20.9l1.6-7L2 9.2l7.1-.6z"/></svg>Fast</div>
@@ -287,7 +287,7 @@ $('#edDel').onclick=()=>{
 };
 $('#edCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('#edJson').value);toast('Copied')}catch(e){$('#edJson').select();toast('Select all and copy')}};
 $('#edLoad').onclick=()=>{try{const o=JSON.parse($('#edJson').value);if(!Array.isArray(o.qs))throw 0;
- quizzes[sel].title=clean(o.title).slice(0,60)||'Imported quiz';quizzes[sel].qs=o.qs.map(q=>({t:String(q.t||'').slice(0,120),a:[0,1,2,3].map(j=>String((q.a||[])[j]||'').slice(0,75)),c:cArr(q),d:+q.d||20}));save();renderEdit();toast('Quiz loaded')}catch(e){toast('That text is not a quiz PCC 101 can read')}};
+ quizzes[sel].title=clean(o.title).slice(0,60)||'Imported quiz';quizzes[sel].qs=o.qs.map(q=>({t:String(q.t||'').slice(0,120),a:[0,1,2,3].map(j=>String((q.a||[])[j]||'').slice(0,75)),c:cArr(q),d:+q.d||20}));save();renderEdit();toast('Quiz loaded')}catch(e){toast('That text is not a quiz Purpose Team Night 2026 can read')}};
 $('#bEdit').onclick=()=>{renderEdit();show('edit')};
 $('#edBack').onclick=()=>{fillPick();show('home')};
 
@@ -295,7 +295,7 @@ $('#edBack').onclick=()=>{fillPick();show('home')};
 const sock=io({transports:['websocket','polling']});
 let mode=null; // 'host' | 'player' | 'practice' | 'screen'
 const isScreen=/^\/screen\/?$/.test(location.pathname),screenPin=(new URLSearchParams(location.search).get('pin')||'').replace(/\D/g,'').slice(0,6);
-function waitScreen(){return '<div class="lob" style="padding-top:12vh"><h1 class="logo">PCC 101</h1><p style="font-size:clamp(20px,2.4vw,30px);font-weight:800;margin-top:20px">Waiting for the host to start a game…</p></div>'}
+function waitScreen(){return '<div class="lob" style="padding-top:12vh"><h1 class="logo">Purpose Team Night 2026</h1><p style="font-size:clamp(20px,2.4vw,30px);font-weight:800;margin-top:20px">Waiting for the host to start a game…</p></div>'}
 if(isScreen){mode='screen';document.body.classList.add('scr');show('host');$('#hStage').innerHTML=waitScreen()}
 sock.on('screen:state',st=>{if(mode!=='screen')return;if(!st){HS=null;clearInterval(hTimer);$('#hInfo').textContent='';$('#hStage').innerHTML=waitScreen();return}HS=st;HS.recv=performance.now();hostRender()});
 sock.on('connect',()=>{
