@@ -100,7 +100,7 @@ input,select,textarea{font-size:16px;border:2px solid var(--line);border-radius:
 .ans{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:10px 0}
 .ai{display:flex;align-items:center;gap:8px;border-radius:12px;padding:8px}
 .ai input[type=text]{border:0;background:rgba(255,255,255,.95);color:#12163a}
-.ai input[type=radio]{width:26px;height:26px;flex:none;accent-color:#12163a;margin:0}
+.ai input[type=checkbox]{width:26px;height:26px;flex:none;accent-color:#12163a;margin:0}
 .meta{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-weight:700;font-size:14px}
 .meta select{width:auto}
 .count{font-size:13px;color:var(--mute)}
@@ -133,7 +133,7 @@ details.io textarea{min-height:140px;font-family:ui-monospace,monospace;font-siz
     </details>
   </div>
   <div id="edBody"></div>
-  <div class="row"><button class="pri" id="edAdd" type="button" style="background:#fff;color:#12163a">+ Add question</button><span class="small">Changes save in this browser automatically. Tick the circle next to the right answer.</span></div>
+  <div class="row"><button class="pri" id="edAdd" type="button" style="background:#fff;color:#12163a">+ Add question</button><span class="small">Changes save in this browser automatically. Tick the box next to each right answer (tick more than one if several are correct).</span></div>
 </div></section>
 
 <!-- HOST -->
@@ -226,19 +226,24 @@ const uid=()=>Math.random().toString(36).slice(2,9);
 const ordinal=n=>{n=n|0;const s=['th','st','nd','rd'],v=n%100;return n+(s[(v-20)%10]||s[v]||s[0])};
 
 /* ---------- quizzes (saved in this browser) ---------- */
+const BUILTIN=[{"id": "pcc3", "title": "Round 3: PCC questions", "qs": [{"t": "What street is our church on?", "a": ["Kirk Rd", "Butterfield", "Purpose City Way", "Gingerwood Pkwy"], "c": [3], "d": 20}, {"t": "What time is the huddle?", "a": ["10 AM", "9:30 AM", "9 AM", "9:07 AM"], "c": [2], "d": 20}, {"t": "How many pillars do we have?", "a": ["4", "3", "5", "6"], "c": [0], "d": 20}, {"t": "How old is our church?", "a": ["5 years", "3 years", "4 years", "4 1/2 years"], "c": [1], "d": 20}, {"t": "What military branch did Pastor Talaat serve in?", "a": ["Avenger", "Space Force", "Marines", "Army"], "c": [3], "d": 20}, {"t": "What is Pastor Tai's favorite Bible translation?", "a": ["NKJV", "KJV", "NLT", "AMP"], "c": [1], "d": 20}, {"t": "What's the word of the Lord for 2026?", "a": ["Multiplication", "Logos", "Open Doors", "Unstoppable"], "c": [0], "d": 20}, {"t": "What is the best team to serve on?", "a": ["Purpose Team", "Dream Team", "PCC Team", "A Team"], "c": [0], "d": 20}, {"t": "What month(s) are 21 days of prayer and fasting?", "a": ["July", "August", "March", "January"], "c": [1, 3], "d": 20}, {"t": "Who are our pastor(s)?", "a": ["Talaat McNeely", "Tai McNeely", "Dr. Monquie", "Alan"], "c": [0, 1], "d": 20}]}];
+const cArr=q=>[...new Set((Array.isArray(q.c)?q.c:[q.c]).map(v=>v|0).filter(v=>v>=0&&v<=3))];
 let quizzes=store.get('qb.quizzes',null);
-if(Array.isArray(quizzes))quizzes=quizzes.filter(q=>q&&!(/^s[12]$/.test(q.id)&&/\(sample\)$/.test(q.title||'')));
-if(!Array.isArray(quizzes)||!quizzes.length)quizzes=[{id:uid(),title:'My quiz',qs:[{t:'',a:['','','',''],c:0,d:10}]}];
+if(!Array.isArray(quizzes))quizzes=[];
+quizzes=quizzes.filter(q=>q&&!(/^s[12]$/.test(q.id)&&/\(sample\)$/.test(q.title||''))&&!(q.title==='My quiz'&&(q.qs||[]).every(x=>!clean(x.t))));
+const removed=store.get('qb.removed',[]);
+quizzes=[...BUILTIN.filter(b=>!quizzes.some(q=>q.id===b.id)&&!removed.includes(b.id)).map(b=>JSON.parse(JSON.stringify(b))),...quizzes];
+if(!quizzes.length)quizzes=[{id:uid(),title:'My quiz',qs:[{t:'',a:['','','',''],c:[0],d:20}]}];
 let sel=Math.max(0,Math.min(store.get('qb.sel',0)|0,quizzes.length-1));
 const save=()=>{store.set('qb.quizzes',quizzes);store.set('qb.sel',sel)};
 const TIMES=[5,10,20,30,60,90,120];
-const playable=qz=>(qz.qs||[]).map(q=>({t:clean(q.t).slice(0,120),a:[0,1,2,3].map(j=>clean((q.a||[])[j]).slice(0,75)),c:q.c|0,d:TIMES.includes(+q.d)?+q.d:20})).filter(q=>q.t&&q.a[q.c]&&q.a.filter(Boolean).length>=2);
+const playable=qz=>(qz.qs||[]).map(q=>{const a=[0,1,2,3].map(j=>clean((q.a||[])[j]).slice(0,75));return{t:clean(q.t).slice(0,120),a,c:cArr(q).filter(j=>a[j]),d:TIMES.includes(+q.d)?+q.d:20}}).filter(q=>q.t&&q.c.length&&q.a.filter(Boolean).length>=2);
 function fillPick(){const o=quizzes.map((q,i)=>`<option value="${i}" ${i===sel?'selected':''}>${esc(q.title||'Untitled quiz')} · ${(q.qs||[]).length} questions</option>`).join('');$('#hQuiz').innerHTML=o;$('#edPick').innerHTML=o}
 fillPick();
 $('#hQuiz').onchange=e=>{sel=+e.target.value;save();fillPick()};
 
 /* ---------- editor ---------- */
-const blankQ=()=>({t:'',a:['','','',''],c:0,d:20});
+const blankQ=()=>({t:'',a:['','','',''],c:[0],d:20});
 const readyText=q=>playable({qs:[q]}).length?'Ready':'Needs a question, 2+ answers and a correct answer';
 function renderEdit(){
  const qz=quizzes[sel];fillPick();
@@ -247,13 +252,13 @@ function renderEdit(){
  $('#edBody').innerHTML=qz.qs.map((x,i)=>`<div class="card qc" data-i="${i}">
   <div class="qh"><b>Question ${i+1}</b><span class="row"><button type="button" data-act="up" ${i?'':'disabled'} aria-label="Move up">↑</button><button type="button" data-act="down" ${i<qz.qs.length-1?'':'disabled'} aria-label="Move down">↓</button><button type="button" data-act="del">Delete</button></span></div>
   <textarea data-f="t" maxlength="120" placeholder="Type your question">${esc(x.t)}</textarea>
-  <div class="ans">${[0,1,2,3].map(j=>`<label class="ai c${j}">${shape(j)}<input type="text" data-f="a${j}" maxlength="75" value="${esc(x.a[j]||'')}" placeholder="Answer ${j+1}${j>1?' (optional)':''}"><input type="radio" name="c${i}" data-f="c" value="${j}" ${x.c===j?'checked':''} aria-label="Answer ${j+1} is correct"></label>`).join('')}</div>
+  <div class="ans">${[0,1,2,3].map(j=>`<label class="ai c${j}">${shape(j)}<input type="text" data-f="a${j}" maxlength="75" value="${esc(x.a[j]||'')}" placeholder="Answer ${j+1}${j>1?' (optional)':''}"><input type="checkbox" data-f="c" value="${j}" ${cArr(x).includes(j)?'checked':''} aria-label="Answer ${j+1} is correct"></label>`).join('')}</div>
   <div class="meta">Time limit <select data-f="d">${TIMES.map(s=>`<option ${+x.d===s?'selected':''} value="${s}">${s} seconds</option>`).join('')}</select><span class="count">${readyText(x)}</span></div></div>`).join('')||'<p>No questions yet.</p>';
 }
 function edInput(e){
  const f=e.target.dataset.f,card=e.target.closest('.qc');if(!f||!card)return;
  const q=quizzes[sel].qs[+card.dataset.i];
- if(f==='t')q.t=e.target.value;else if(f==='c')q.c=+e.target.value;else if(f==='d')q.d=+e.target.value;else q.a[+f[1]]=e.target.value;
+ if(f==='t')q.t=e.target.value;else if(f==='c'){const s=new Set(cArr(q));e.target.checked?s.add(+e.target.value):s.delete(+e.target.value);q.c=[...s].sort()}else if(f==='d')q.d=+e.target.value;else q.a[+f[1]]=e.target.value;
  card.querySelector('.count').textContent=readyText(q);
  $('#edJson').value=JSON.stringify({title:quizzes[sel].title,qs:quizzes[sel].qs},null,1);save();
 }
@@ -272,11 +277,12 @@ $('#edDup').onclick=()=>{const c=JSON.parse(JSON.stringify(quizzes[sel]));c.id=u
 let delArm=0;
 $('#edDel').onclick=()=>{
  if(Date.now()-delArm>3000){delArm=Date.now();toast('Press Delete quiz again to confirm');return}
+ const rid=quizzes[sel].id;if(BUILTIN.some(b=>b.id===rid)){const r=store.get('qb.removed',[]);r.push(rid);store.set('qb.removed',r)}
  quizzes.splice(sel,1);if(!quizzes.length)quizzes.push({id:uid(),title:'New quiz',qs:[blankQ()]});sel=0;save();renderEdit();toast('Quiz deleted');
 };
 $('#edCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('#edJson').value);toast('Copied')}catch(e){$('#edJson').select();toast('Select all and copy')}};
 $('#edLoad').onclick=()=>{try{const o=JSON.parse($('#edJson').value);if(!Array.isArray(o.qs))throw 0;
- quizzes[sel].title=clean(o.title).slice(0,60)||'Imported quiz';quizzes[sel].qs=o.qs.map(q=>({t:String(q.t||'').slice(0,120),a:[0,1,2,3].map(j=>String((q.a||[])[j]||'').slice(0,75)),c:Math.max(0,Math.min(3,q.c|0)),d:+q.d||20}));save();renderEdit();toast('Quiz loaded')}catch(e){toast('That text is not a quiz Quiz Blitz can read')}};
+ quizzes[sel].title=clean(o.title).slice(0,60)||'Imported quiz';quizzes[sel].qs=o.qs.map(q=>({t:String(q.t||'').slice(0,120),a:[0,1,2,3].map(j=>String((q.a||[])[j]||'').slice(0,75)),c:cArr(q),d:+q.d||20}));save();renderEdit();toast('Quiz loaded')}catch(e){toast('That text is not a quiz Quiz Blitz can read')}};
 $('#bEdit').onclick=()=>{renderEdit();show('edit')};
 $('#edBack').onclick=()=>{fillPick();show('home')};
 
@@ -293,7 +299,7 @@ sock.on('disconnect',()=>{$('#status').textContent='Reconnecting…';if(mode==='
 
 /* ---------- host ---------- */
 let HS=null,hTimer=null,kickArm={id:null,t:0};
-const tiles=(q,opt={})=>`<div class="grid4">${q.a.map((t,j)=>t?`<div class="tile c${j} ${opt.cor!=null&&opt.cor!==j?'dim':''}">${shape(j)}<span>${esc(t)}</span>${opt.cnt?`<span class="n">${opt.cor===j?'✓ ':''}${opt.cnt[j]}</span><i class="bar" style="width:${opt.tot?Math.round(opt.cnt[j]/opt.tot*100):0}%"></i>`:''}</div>`:'').join('')}</div>`;
+const tiles=(q,opt={})=>`<div class="grid4">${q.a.map((t,j)=>t?`<div class="tile c${j} ${opt.cor&&!opt.cor.includes(j)?'dim':''}">${shape(j)}<span>${esc(t)}</span>${opt.cnt?`<span class="n">${opt.cor&&opt.cor.includes(j)?'✓ ':''}${opt.cnt[j]}</span><i class="bar" style="width:${opt.tot?Math.round(opt.cnt[j]/opt.tot*100):0}%"></i>`:''}</div>`:'').join('')}</div>`;
 const joinUrl=()=>location.origin;
 $('#bHost').onclick=()=>{
  const qz=quizzes[sel],qs=playable(qz);
@@ -398,7 +404,7 @@ function playRender(){
   return;
  }
  if((ph==='reveal'||ph==='board')&&q){
-  const right=esc(q.a[st.cor]);let cls='none',head="Time's up",sub=`The answer was <b>${right}</b>.`;
+  const right=(Array.isArray(st.cor)?st.cor:[st.cor]).map(j=>esc(q.a[j])).join(' or ');let cls='none',head="Time's up",sub=`The answer was <b>${right}</b>.`;
   if(me.ok){cls='ok';head='Correct!';sub=`+${me.gained} points${me.streak>1?` · answer streak ${me.streak}`:''}`}
   else if(me.ans!=null){cls='bad';head='Not quite';sub=`The answer was <b>${right}</b>.`}
   S.innerHTML=`<div class="res ${cls}"><h2 class="big">${head}</h2><p style="font-size:18px;font-weight:700;margin:10px 0 0">${sub}</p><span class="pill">${ordinal(me.rank)} of ${me.total} · ${me.score} pts</span></div>
@@ -434,7 +440,7 @@ function practice(){
   me:{name:'You',score:X.score,gained:X.gained,ok:X.ok,rank:1,streak:X.streak,ans:X.ans,total:1},top:[['You',X.score]]}};
  const set=ph=>{PS=st(ph);playRender()};
  const reveal=()=>{if(X.done)return;X.done=true;clearTimeout(X.to);const q=qs[X.qi],D=q.d*1000;
-  if(X.ans===q.c){X.streak++;X.ok=true;X.gained=Math.round(1000*(1-Math.min(X.ms,D)/D/2))+Math.min(100*(X.streak-1),500);X.score+=X.gained}else{X.streak=0;X.ok=false;X.gained=0}
+  if(q.c.includes(X.ans)){X.streak++;X.ok=true;X.gained=Math.round(1000*(1-Math.min(X.ms,D)/D/2))+Math.min(100*(X.streak-1),500);X.score+=X.gained}else{X.streak=0;X.ok=false;X.gained=0}
   set('reveal')};
  practiceCtl={
   answer:c=>{if(X.ans!=null||X.done)return;X.ans=c;X.ms=performance.now()-X.t0;set('q');clearTimeout(X.to);X.to=setTimeout(reveal,700)},
