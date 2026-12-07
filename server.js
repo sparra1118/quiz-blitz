@@ -44,9 +44,9 @@ function sanitizeQuiz(q) {
   const qs = (Array.isArray(q?.qs) ? q.qs : []).slice(0, 200).map(x => ({
     t: clean(x?.t, 120),
     a: [0, 1, 2, 3].map(j => clean(x?.a?.[j], 75)),
-    c: Math.max(0, Math.min(3, x?.c | 0)),
+    c: [...new Set((Array.isArray(x?.c) ? x.c : [x?.c]).map(v => v | 0).filter(v => v >= 0 && v <= 3))],
     d: [5, 10, 20, 30, 60, 90, 120].includes(+x?.d) ? +x.d : 20,
-  })).filter(x => x.t && x.a[x.c] && x.a.filter(Boolean).length >= 2);
+  })).map(x => ({ ...x, c: x.c.filter(j => x.a[j]) })).filter(x => x.t && x.c.length && x.a.filter(Boolean).length >= 2);
   return { title: clean(q?.title, 60) || 'Quiz', qs };
 }
 const online = g => [...g.players.values()].filter(p => p.on);
@@ -114,7 +114,7 @@ function reveal(g) {
   g.ph = 'reveal'; g.cnt = [0, 0, 0, 0];
   for (const p of g.players.values()) {
     if (p.ans) g.cnt[p.ans.c]++;
-    if (p.ans && p.ans.c === q.c) {
+    if (p.ans && q.c.includes(p.ans.c)) {
       p.streak++; p.ok = true;
       p.gained = Math.round(1000 * (1 - Math.min(p.ans.ms, D) / D / 2)) + Math.min(100 * (p.streak - 1), 500);
       p.score += p.gained;
