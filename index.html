@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Purpose Team Night 2026</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@500;700;800;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@500;700;800;900&family=Oswald:wght@500;700&family=Libre+Baskerville:wght@700&display=swap" rel="stylesheet">
 <style>
 /* VOICE: loud, friendly game-show night; big type, fast feedback.
    IDEA: a TV quiz stage: a host screen on the projector, buzzers in every hand.
@@ -32,12 +32,51 @@ input,select,textarea{font-size:16px;border:2px solid var(--line);border-radius:
 .tile,.btns button,.tiles div{border:3px solid #c8a165}.tile.dim{border-color:rgba(200,161,101,.35)}.c1{text-shadow:0 1px 3px rgba(0,0,0,.5)!important}.tile.dim.c1{text-shadow:none!important}
 .mute{color:var(--mute)}.small{font-size:13px}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
-.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#12163a;color:#fff;padding:12px 18px;border-radius:12px;font-weight:700;z-index:9;max-width:90vw;display:none}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#12163a;color:#fff;padding:12px 18px;border-radius:12px;font-weight:700;z-index:9;max-width:90vw;display:none;pointer-events:none}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 <div class="toast" id="toast" role="status"></div>
+<!-- JEOPARDY-STYLE BOARD -->
+<style>
+body.jp{--bg:#060ce9;--bg2:#00067a}
+#jscr{position:fixed;inset:0;z-index:5;background:#000;display:none;flex-direction:column;font-family:Oswald,'Arial Narrow',sans-serif;color:#fff}
+#jscr.on{display:flex}
+.sb{flex:1;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));grid-template-rows:1.35fr repeat(5,minmax(0,1fr));gap:.45vw;padding:.45vw;background:#000}
+.sb .h{background:#060ce9;display:flex;align-items:center;justify-content:center;text-align:center;padding:.6vw;font-weight:700;font-size:2.2vw;line-height:1.05;text-transform:uppercase;text-shadow:.18vw .18vw 0 #000;border-bottom:.35vw solid #000}
+.sb .c{background:#060ce9;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:4.6vw;color:#f2b84b;text-shadow:.28vw .28vw 0 #000;letter-spacing:.02em}
+.sb .c.u{color:transparent;text-shadow:none}
+.ss{display:flex;gap:.5vw;padding:0 .45vw .45vw;background:#000;justify-content:center;flex-wrap:nowrap}
+.sp{flex:0 1 12vw;min-width:0;background:#060ce9;text-align:center;padding:.35vw .6vw;border-top:.3vw solid #f2b84b}
+.sp b{display:block;font-size:2.1vw;font-weight:700;text-shadow:.15vw .15vw 0 #000}.sp b.neg{color:#ff8080}
+.sp span{display:block;font-size:1.15vw;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cl{flex:1;background:#060ce9;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:6vw 8vw 3vw;text-align:center;position:relative}
+.cl .k{position:absolute;top:2vw;left:0;right:0;font-size:2vw;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:#f2b84b;text-shadow:.15vw .15vw 0 #000}
+.cl .t{font-family:'Libre Baskerville',Georgia,serif;font-weight:700;font-size:3.9vw;line-height:1.3;text-transform:uppercase;text-shadow:.28vw .28vw 0 #000;text-wrap:balance}
+.cl .bn{margin-top:3vw;font-size:3vw;font-weight:700;text-transform:uppercase;color:#000;background:#f2b84b;padding:.7vw 3vw;border-radius:.4vw}
+.cl .an{margin-top:3vw;font-size:3.6vw;font-weight:700;text-transform:uppercase;color:#f2b84b;text-shadow:.25vw .25vw 0 #000}
+.pulse{animation:pls .7s ease-in-out infinite alternate}@keyframes pls{to{transform:scale(1.08)}}
+.jblk{background:#060ce9;color:#f2b84b;border:3px solid #f2b84b}
+.jgrid{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:5px;margin-bottom:12px}
+.jcat{background:#060ce9;color:#fff;font:700 clamp(10px,1.4vw,15px)/1.1 Oswald,sans-serif;text-transform:uppercase;text-align:center;padding:6px 3px;min-height:52px;display:flex;align-items:center;justify-content:center;border:1px solid #000;overflow-wrap:anywhere}
+.jv{background:#060ce9;color:#f2b84b;font:700 clamp(14px,2vw,22px) Oswald,sans-serif;min-height:48px;padding:4px;border:1px solid #000;border-radius:4px;box-shadow:none;text-shadow:1px 1px 0 #000}
+.jv:disabled{opacity:1;color:transparent;text-shadow:none;background:#0a0f7a}
+.jhint{text-align:center;font-weight:700;margin:6px 0 14px}
+.jhead{font:700 18px Oswald,sans-serif;text-transform:uppercase;color:#f2b84b;text-align:center;margin-bottom:8px}
+.jq{background:#060ce9;border:3px solid #000;font:700 clamp(20px,3vw,30px)/1.3 'Libre Baskerville',Georgia,serif;text-transform:uppercase;text-align:center;padding:18px;border-radius:12px;text-shadow:2px 2px 0 #000}
+.jans{background:#fff;color:#2a0a0d;border-radius:12px;padding:12px 16px;margin-top:12px;font-size:20px;text-align:center}
+.jst{text-align:center;font-weight:800;font-size:20px;margin:16px 0 0}
+.jbz{text-align:center;font:700 34px Oswald,sans-serif;text-transform:uppercase;color:#f2b84b;margin:16px 0 0}
+.ctl button.big{font-size:21px;padding:16px 28px}
+button.ok{background:#1f9d55;color:#fff}button.no{background:#d63a3a;color:#fff}
+.jsc{max-width:620px;margin:22px auto 0;display:grid;gap:6px}
+.jsr{display:grid;grid-template-columns:2em minmax(0,1fr) auto auto auto;gap:8px;align-items:center;background:rgba(255,255,255,.12);border-radius:10px;padding:6px 10px;font-weight:800}
+.jsr b.neg{color:#ff9a9a}.jsr button{min-height:36px;padding:4px 12px;box-shadow:none}
+.buzz{display:block;width:min(74vw,320px);aspect-ratio:1;border-radius:50%;margin:10px auto 0;background:radial-gradient(circle at 35% 30%,#ff6b6b,#c40000);color:#fff;font:700 52px Oswald,sans-serif;border:8px solid #fff;box-shadow:0 12px 0 #5a0000,0 0 40px rgba(255,60,60,.55);touch-action:manipulation;-webkit-user-select:none;user-select:none}
+.buzz:disabled{background:#4a4f7a;box-shadow:0 12px 0 #222;opacity:1;font-size:30px}
+</style>
+<div id="jscr" aria-live="polite"></div>
 
 <!-- HOME -->
 <style>
@@ -82,6 +121,7 @@ input,select,textarea{font-size:16px;border:2px solid var(--line);border-radius:
           <button class="pri" id="bHost" type="button">Host live</button>
           <button id="bPractice" type="button">Practice solo</button>
           <button id="bEdit" type="button">Edit quizzes</button>
+          <button id="bJeop" type="button">Host Jeopardy</button>
         </div>
       </div>
     </div>
@@ -298,7 +338,7 @@ let mode=null; // 'host' | 'player' | 'practice' | 'screen'
 const isScreen=/^\/screen\/?$/.test(location.pathname),screenPin=(new URLSearchParams(location.search).get('pin')||'').replace(/\D/g,'').slice(0,6);
 function waitScreen(){return '<div class="lob" style="padding-top:12vh"><h1 class="logo">Purpose Team Night 2026</h1><p style="font-size:clamp(20px,2.4vw,30px);font-weight:800;margin-top:20px">Waiting for the host to start a game…</p></div>'}
 if(isScreen){mode='screen';document.body.classList.add('scr');show('host');$('#hStage').innerHTML=waitScreen()}
-sock.on('screen:state',st=>{if(mode!=='screen')return;if(!st){HS=null;clearInterval(hTimer);$('#hInfo').textContent='';$('#hStage').innerHTML=waitScreen();return}HS=st;HS.recv=performance.now();hostRender()});
+sock.on('screen:state',st=>{if(mode!=='screen')return;if(!st){HS=null;clearInterval(hTimer);document.body.classList.remove('jp');$('#jscr').classList.remove('on');$('#hInfo').textContent='';$('#hStage').innerHTML=waitScreen();return}HS=st;HS.recv=performance.now();hostRender()});
 sock.on('connect',()=>{
  $('#status').textContent='Teams join at this website with the game PIN. No accounts needed.';
  if(mode==='screen'){sock.emit('screen:watch',{pin:screenPin});return}
@@ -324,6 +364,7 @@ $('#bHost').onclick=()=>{
 sock.on('host:state',st=>{if(mode!=='host')return;HS=st;HS.recv=performance.now();hostRender()});
 function hostRender(){
  const st=HS,S=$('#hStage');if(!st)return;clearInterval(hTimer);
+ document.body.classList.toggle('jp',st.kind==='jeop');if(st.kind==='jeop'&&st.ph!=='lobby'){jHost(st,S);return}$('#jscr').classList.remove('on');
  const q=st.q,pl=st.players||[];
  $('#hInfo').textContent=`${st.title} · PIN ${st.pin}${st.qi>=0&&st.ph!=='end'?` · Question ${st.qi+1} of ${st.n}`:''} · ${pl.length} ${pl.length===1?'team':'teams'}`;
  if(st.ph==='lobby'){
@@ -337,7 +378,7 @@ function hostRender(){
    <p class="small" style="opacity:.8;margin-top:18px">Tap a team name twice to remove it. Keep this tab open while you play; if it closes, open the site again in the same tab to pick up where you left off.</p><p class="small" style="opacity:.8">Big screen link (for ProPresenter): <b>${esc(joinUrl())}/screen</b></p></div>`;
   const url=joinUrl()+'/?pin='+st.pin;
   try{const qr=qrcode(0,'M');qr.addData(url);qr.make();$('#qr').innerHTML=qr.createSvgTag({cellSize:6,margin:0,scalable:true})}catch(e){$('#qr').style.display='none'}
-  $('#hGo').onclick=()=>sock.emit('host:start');
+  $('#hGo').onclick=()=>sock.emit(st.kind==='jeop'?'jeop:start':'host:start');
   S.querySelectorAll('[data-kick]').forEach(b=>b.onclick=()=>{const id=b.dataset.kick;
    if(kickArm.id===id&&Date.now()-kickArm.t<3000){sock.emit('host:kick',id);kickArm={id:null,t:0}}else{kickArm={id,t:Date.now()};hostRender()}});
  }else if(st.ph==='ready'){
@@ -374,7 +415,7 @@ function hostRender(){
  }
  if(mode==='screen')S.querySelectorAll('.ctl,p.small').forEach(e=>e.remove());
 }
-function hostClose(){sock.emit('host:end');store.del('qb.host',true);mode=null;HS=null;clearInterval(hTimer);fillPick();show('home')}
+function hostClose(){document.body.classList.remove('jp');$('#jscr').classList.remove('on');sock.emit('host:end');store.del('qb.host',true);mode=null;HS=null;clearInterval(hTimer);fillPick();show('home')}
 let endArm=0;
 $('#hEnd').onclick=()=>{if(HS&&HS.ph!=='end'&&HS.ph!=='lobby'&&Date.now()-endArm>3000){endArm=Date.now();return toast('Press End game again to stop it for every team')}hostClose()};
 
@@ -397,6 +438,7 @@ sock.on('player:kicked',()=>{if(mode!=='player')return;store.del('qb.player');mo
 sock.on('player:ended',()=>{if(mode!=='player')return;store.del('qb.player');mode=null;show('home');toast('The host ended the game.')});
 function playRender(){
  const S=$('#pStage'),st=PS;clearInterval(pTimer);
+ document.body.classList.toggle('jp',!!st&&st.kind==='jeop');if(st&&st.kind==='jeop'&&st.ph!=='lobby'){jPlay(st,S);return}
  const me=st&&st.me;$('#pScore').textContent=me?me.score:0;
  if(!st){S.innerHTML=`<div class="spin"></div><h2 class="big">Joining…</h2>`;return}
  const ph=st.ph,q=st.q,qi=st.qi,n=st.n;
@@ -435,7 +477,7 @@ function playRender(){
   $('#pHome').onclick=playStop;if(mode==='practice')$('#pAgain').onclick=practice;
  }
 }
-function playStop(){clearInterval(pTimer);if(practiceCtl)practiceCtl.stop();if(mode==='player')store.del('qb.player');mode=null;PS=null;show('home')}
+function playStop(){document.body.classList.remove('jp');clearInterval(pTimer);if(practiceCtl)practiceCtl.stop();if(mode==='player')store.del('qb.player');mode=null;PS=null;show('home')}
 let leaveArm=0;
 $('#pLeave').onclick=()=>{if(mode==='player'&&PS&&PS.ph!=='end'&&Date.now()-leaveArm>3000){leaveArm=Date.now();return toast('Press Leave again to leave the game')}playStop()};
 $('#jPin').oninput=e=>{e.target.value=e.target.value.replace(/\D/g,'').slice(0,6)};
@@ -465,6 +507,82 @@ function practice(){
  mode='practice';$('#pName').textContent='Practice: '+title;show('play');practiceCtl.next();
 }
 $('#bPractice').onclick=practice;
+/* ---------- Jeopardy-style board ---------- */
+const JBOARD={"title": "Purpose Team Night Jeopardy", "cats": [{"name": "The Book of Acts", "clues": [{"v": 200, "q": "This doctor and companion of Paul wrote the book of Acts", "a": "Luke"}, {"v": 400, "q": "The Holy Spirit came on the believers on this feast day in Acts 2", "a": "Pentecost"}, {"v": 600, "q": "Peter healed a man who couldn't walk at the temple gate with this name", "a": "Beautiful (the Beautiful Gate)"}, {"v": 800, "q": "This tentmaking couple worked with Paul in Corinth", "a": "Aquila and Priscilla"}, {"v": 1000, "q": "In this city, Paul preached about an altar \"To an Unknown God\"", "a": "Athens"}]}, {"name": "Unstoppable Series", "clues": [{"v": 200, "q": "Our Unstoppable series walks through this book of the Bible", "a": "Acts"}, {"v": 400, "q": "The Unstoppable series started in this month", "a": "April"}, {"v": 600, "q": "In \"Faith on Trial,\" Paul told his story before this king", "a": "King Agrippa"}, {"v": 800, "q": "In \"It Goes Both Ways,\" Paul helped the people of this island after the shipwreck", "a": "Malta"}, {"v": 1000, "q": "Alan Blackmon Sr. preached that unity is not this", "a": "Uniformity"}]}, {"name": "Purpose City Church", "clues": [{"v": 200, "q": "Pastors Talaat and Tai share this last name", "a": "McNeely"}, {"v": 400, "q": "Our church is on this parkway", "a": "Ginger Woods Pkwy"}, {"v": 600, "q": "It's the word of the Lord for 2026", "a": "Multiplication"}, {"v": 800, "q": "Pastor Talaat served in this branch of the military", "a": "Army"}, {"v": 1000, "q": "Our 21 days of prayer and fasting happen in these two months", "a": "January and August"}]}, {"name": "Old Testament", "clues": [{"v": 200, "q": "God told him to build an ark before the flood", "a": "Noah"}, {"v": 400, "q": "This young shepherd defeated Goliath with a sling and a stone", "a": "David"}, {"v": 600, "q": "She became queen of Persia \"for such a time as this\"", "a": "Esther"}, {"v": 800, "q": "This prophet spent three days inside a great fish", "a": "Jonah"}, {"v": 1000, "q": "Moses' brother, who spoke for him before Pharaoh", "a": "Aaron"}]}, {"name": "Jesus & the Gospels", "clues": [{"v": 200, "q": "At a wedding in Cana, Jesus turned water into this", "a": "Wine"}, {"v": 400, "q": "Jesus fed 5,000 people with five loaves and this many fish", "a": "Two"}, {"v": 600, "q": "This tax collector climbed a sycamore tree to see Jesus", "a": "Zacchaeus"}, {"v": 800, "q": "Jesus raised this brother of Mary and Martha from the dead", "a": "Lazarus"}, {"v": 1000, "q": "This disciple walked on water toward Jesus before he began to sink", "a": "Peter"}]}, {"name": "Finish the Verse", "clues": [{"v": 200, "q": "\"In the beginning God created the heavens and the ___\" (Genesis 1:1)", "a": "Earth"}, {"v": 400, "q": "\"The LORD is my shepherd; I have all that I ___\" (Psalm 23:1)", "a": "Need"}, {"v": 600, "q": "\"Your word is a lamp to guide my feet and a ___ for my path\" (Psalm 119:105)", "a": "Light"}, {"v": 800, "q": "\"Be strong and courageous! Do not be afraid or ___\" (Joshua 1:9)", "a": "Discouraged"}, {"v": 1000, "q": "\"They are plans for good and not for disaster, to give you a future and a ___\" (Jeremiah 29:11)", "a": "Hope"}]}]};
+const money=n=>(n<0?'-':'')+'$'+Math.abs(n|0).toLocaleString('en-US');
+let jFinArm=0;
+function jScores(pl,adj){return `<div class="jsc">${pl.map(p=>`<div class="jsr"><span>${p.rank}</span><span class="nm">${esc(p.name)}</span><b class="${p.score<0?'neg':''}">${money(p.score)}</b>${adj?`<button type="button" data-adj="${esc(p.id)}" data-d="-100" aria-label="Take 100 from ${esc(p.name)}">−</button><button type="button" data-adj="${esc(p.id)}" data-d="100" aria-label="Give 100 to ${esc(p.name)}">+</button>`:'<i></i><i></i>'}</div>`).join('')}</div>`}
+function jFinalHTML(pl,title){return `<h2 class="endh">${esc(title)}: final scores</h2>
+ <div class="podium">${[1,0,2].map((i,c)=>pl[i]?`<div class="pod"><div class="who nm">${esc(pl[i].name)}</div><div class="pts">${money(pl[i].score)}</div><div class="blk jblk" style="height:clamp(110px,${['22vh','30vh','16vh'][c]},300px)">${pl[i].rank}</div></div>`:'<div></div>').join('')}</div>
+ <div class="board" style="max-width:1100px"><div class="cols">${pl.slice(3).map(p=>`<div class="lr"><span class="r">${p.rank}</span><span class="nm">${esc(p.name)}</span><span>${money(p.score)}</span></div>`).join('')}</div></div>`}
+function jScreen(st){
+ const J=$('#jscr'),pl=st.players||[],c=st.cur;
+ if(st.ph==='jfinal'){J.classList.remove('on');J.innerHTML='';$('#hStage').innerHTML=jFinalHTML(pl,st.title);return}
+ J.classList.add('on');$('#hStage').innerHTML='';
+ const strip=`<div class="ss">${pl.slice(0,8).map(p=>`<div class="sp"><b class="${p.score<0?'neg':''}">${money(p.score)}</b><span>${esc(p.name)}</span></div>`).join('')}</div>`;
+ if(st.ph==='jboard'){
+  J.innerHTML=`<div class="sb" style="--n:${st.cats.length}">${st.cats.map(n=>`<div class="h">${esc(n)}</div>`).join('')}${[0,1,2,3,4].map(r=>st.grid.map(col=>col[r]&&!col[r].used?`<div class="c">${money(col[r].v)}</div>`:'<div class="c u"></div>').join('')).join('')}</div>${strip}`;return}
+ if(!c){J.innerHTML='';return}
+ let extra='';
+ if(st.ph==='jbuzz')extra='<div class="bn pulse">Buzz in now!</div>';
+ else if(st.ph==='janswer')extra=`<div class="bn">${esc(c.buzzer)}</div>`;
+ else if(st.ph==='jreveal')extra=`<div class="an">${esc(c.a)}</div>${c.winner?`<div class="bn">${esc(c.winner)} +${money(c.v)}</div>`:''}`;
+ J.innerHTML=`<div class="cl"><div class="k">${esc(c.cat)} · ${money(c.v)}</div><div class="t">${esc(c.q)}</div>${extra}</div>${strip}`;
+}
+function jHost(st,S){
+ const pl=st.players||[],c=st.cur;
+ $('#hInfo').textContent=`${st.title} · PIN ${st.pin} · ${pl.length} ${pl.length===1?'team':'teams'}`;
+ if(mode==='screen'){jScreen(st);return}
+ $('#jscr').classList.remove('on');
+ let h='';
+ if(st.ph==='jboard'){
+  h=`<div class="jgrid" style="--n:${st.cats.length}">${st.cats.map(n=>`<div class="jcat">${esc(n)}</div>`).join('')}${[0,1,2,3,4].map(r=>st.grid.map((col,ci)=>col[r]?`<button type="button" class="jv" data-ci="${ci}" data-ri="${r}" ${col[r].used?'disabled':''}>${col[r].used?'':money(col[r].v)}</button>`:'<div></div>').join('')).join('')}</div>
+  <p class="jhint">Tap a value to put that clue on the big screen. ${st.left} left.</p>${jScores(pl,true)}
+  <div class="ctl"><button type="button" id="jFin">Final scores</button></div>`;
+ }else if(c&&['jclue','jbuzz','janswer','jreveal'].includes(st.ph)){
+  let mid='',btn='';
+  if(st.ph==='jclue'){mid='<p class="jst">Read the clue out loud, then open the buzzers.</p>';btn='<button type="button" class="pri big" id="jOpen">Open buzzers</button><button type="button" id="jRev">Show answer</button>'}
+  else if(st.ph==='jbuzz'){mid=`<p class="jst">Buzzers are open…${c.locked?` (${c.locked} locked out)`:''}</p>`;btn='<button type="button" id="jRev">No one got it – show answer</button>'}
+  else if(st.ph==='janswer'){mid=`<p class="jbz">${esc(c.buzzer)} buzzed in!</p>`;btn=`<button type="button" class="ok big" id="jOk">✓ Right +${money(c.v)}</button><button type="button" class="no big" id="jNo">✗ Wrong −${money(c.v)}</button>`}
+  else{mid=c.winner?`<p class="jst">${esc(c.winner)} got it! +${money(c.v)}</p>`:'<p class="jst">No one got it.</p>';btn='<button type="button" class="pri big" id="jBack">Back to board</button>'}
+  h=`<div class="jhead">${esc(c.cat)} · ${money(c.v)}</div><div class="jq">${esc(c.q)}</div><div class="jans">Answer: <b>${esc(c.a)}</b></div>${mid}<div class="ctl">${btn}</div>${jScores(pl,false)}`;
+ }else if(st.ph==='jfinal'){
+  h=jFinalHTML(pl,st.title)+'<div class="ctl"><button type="button" id="jCopy">Copy results</button><button type="button" class="pri" id="jClose">Close game</button></div>';
+ }
+ S.innerHTML=h;
+ const on=(id,f)=>{const e=$('#'+id);if(e)e.onclick=f};
+ S.querySelectorAll('.jv').forEach(b=>b.onclick=()=>sock.emit('jeop:pick',{ci:+b.dataset.ci,ri:+b.dataset.ri}));
+ S.querySelectorAll('[data-adj]').forEach(b=>b.onclick=()=>sock.emit('jeop:adjust',{id:b.dataset.adj,d:+b.dataset.d}));
+ on('jOpen',()=>sock.emit('jeop:open'));on('jRev',()=>sock.emit('jeop:reveal'));
+ on('jOk',()=>sock.emit('jeop:judge',{ok:true}));on('jNo',()=>sock.emit('jeop:judge',{ok:false}));
+ on('jBack',()=>sock.emit('jeop:board'));on('jClose',hostClose);
+ on('jFin',()=>{if(Date.now()-jFinArm>3000){jFinArm=Date.now();return toast('Tap Final scores again to end the board')}sock.emit('jeop:final')});
+ on('jCopy',async()=>{const t=`${st.title} results\n`+pl.map(p=>`${p.rank}. ${p.name} - ${money(p.score)}`).join('\n');try{await navigator.clipboard.writeText(t);toast('Results copied')}catch(e){toast('Could not copy here')}});
+}
+function jPlay(st,S){
+ const me=st.me,c=st.cur;$('#pScore').textContent=money(me.score);
+ if(st.ph==='jboard'){S.innerHTML=`<h2 class="big">Eyes on the big screen</h2><p style="font-size:19px;font-weight:700">The host is picking the next clue.</p><span class="pill">${ordinal(me.rank)} of ${me.total} · ${money(me.score)}</span>`;return}
+ if(st.ph==='jfinal'){
+  const top=st.top||[];
+  S.innerHTML=`<h2 class="big">Game over</h2><div class="res ${me.rank<=3?'ok':'none'}"><h2 class="big">${ordinal(me.rank)} place</h2><p style="font-size:20px;font-weight:800;margin:6px 0 0">${money(me.score)}</p></div>
+  <div class="board" style="margin-top:6px">${top.slice(0,3).map((t,i)=>`<div class="lr"><span class="r">${i+1}</span><span class="nm">${esc(t[0])}</span><span>${money(t[1])}</span></div>`).join('')}</div><div class="ctl"><button type="button" id="pHome">Home</button></div>`;
+  $('#pHome').onclick=playStop;return}
+ if(!c){S.innerHTML='';return}
+ const head=`<p style="font-weight:800;margin:0">${esc(c.cat)} · ${money(c.v)}</p><p class="pq" style="margin:0">${esc(c.q)}</p>`;
+ if(st.ph==='jclue'){S.innerHTML=head+'<button type="button" class="buzz" disabled>Get ready…</button>';return}
+ if(st.ph==='jbuzz'){
+  if(!st.canBuzz){S.innerHTML=head+'<div class="res bad"><h2 class="big">Locked out</h2><p style="font-weight:700;margin:8px 0 0">You already tried this clue.</p></div>';return}
+  S.innerHTML=head+'<button type="button" class="buzz" id="jBuzz">BUZZ</button>';
+  const b=$('#jBuzz'),go=e=>{e.preventDefault();if(b.disabled)return;b.disabled=true;b.textContent='…';sock.emit('jeop:buzz');try{navigator.vibrate&&navigator.vibrate(60)}catch(x){}};
+  b.addEventListener('pointerdown',go);b.addEventListener('click',go);
+  return}
+ if(st.ph==='janswer'){S.innerHTML=st.meBuzzer?'<div class="res ok"><h2 class="big">You buzzed first!</h2><p style="font-size:20px;font-weight:800;margin:10px 0 0">Say your answer out loud now.</p></div>':head+`<div class="res none"><h2 class="big">${esc(c.buzzer)}</h2><p style="font-weight:700;margin:8px 0 0">buzzed in first</p></div>`;return}
+ if(st.ph==='jreveal'){const d=me.delta;S.innerHTML=head+`<div class="res ${d>0?'ok':d<0?'bad':'none'}"><h2 class="big">${d>0?'Correct!':d<0?'Not quite':'The answer'}</h2><p style="font-size:20px;font-weight:800;margin:10px 0 0">${esc(c.a)}</p>${d?`<span class="pill">${d>0?'+':'−'}${money(Math.abs(d))}</span>`:''}</div>`;return}
+}
+$('#bJeop').onclick=()=>{
+ if(!sock.connected)return toast('Not connected to the server yet. Try again in a moment.');
+ sock.emit('jeop:create',JBOARD,r=>{if(!r||r.error)return toast(r?r.error:'Could not create a game.');store.set('qb.host',{pin:r.pin,hostToken:r.hostToken},true);mode='host';show('host')});
+};
 }
 </script>
 </body>
