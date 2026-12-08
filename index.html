@@ -526,7 +526,7 @@ function jScreen(st){
  let extra='';
  if(st.ph==='jbuzz')extra='<div class="bn pulse">Buzz in now!</div>';
  else if(st.ph==='janswer')extra=`<div class="bn">${esc(c.buzzer)}</div>`;
- else if(st.ph==='jreveal')extra=`<div class="an">${esc(c.a)}</div>${c.winner?`<div class="bn">${esc(c.winner)} +${money(c.v)}</div>`:''}`;
+ else if(st.ph==='jreveal')extra=c.winner?`<div class="bn">${esc(c.winner)} +${money(c.v)}</div>`:'<div class="bn">No one got it</div>';
  J.innerHTML=`<div class="cl"><div class="k">${esc(c.cat)} · ${money(c.v)}</div><div class="t">${esc(c.q)}</div>${extra}</div>${strip}`;
 }
 function jHost(st,S){
