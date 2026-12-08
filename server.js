@@ -135,7 +135,7 @@ function jHostView(g) {
 }
 function jScreenView(g) { // never shows the answer before the host reveals it
   const v = jHostView(g);
-  v.cur = jCur(g, g.ph === 'jreveal');
+  v.cur = jCur(g, false); // the answer is never sent to the big screen
   v.players = v.players.map(p => ({ ...p, id: '' }));
   return v;
 }
