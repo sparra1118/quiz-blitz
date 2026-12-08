@@ -123,7 +123,7 @@ function jLeft(g) { let n = 0; g.cats.forEach((c, ci) => c.clues.forEach((x, ri)
 function jCur(g, withAnswer) {
   const c = g.cur; if (!c) return null;
   const b = c.buzzer && g.players.get(c.buzzer), w = c.winner && g.players.get(c.winner);
-  return { cat: g.cats[c.ci].name, v: c.v, q: c.q, a: withAnswer ? c.a : null, buzzer: b ? b.name : null, winner: w ? w.name : null, locked: c.locked.size };
+  return { cat: g.cats[c.ci].name, dd: !!c.dd, v: c.v, q: g.ph === 'jdd' ? '' : c.q, a: withAnswer ? c.a : null, buzzer: b ? b.name : null, winner: w ? w.name : null, locked: c.locked.size };
 }
 function jBase(g) {
   return { kind: 'jeop', pin: g.pin, title: g.title, ph: g.ph, cats: g.cats.map(c => c.name),
@@ -240,6 +240,13 @@ io.on('connection', sock => {
     const b = sanitizeBoard(board);
     if (!b.cats.length) return cb({ error: 'This board has no clues.' });
     const g = { kind: 'jeop', pin: newPin(), hostToken: token(), hostSock: sock.id, title: b.title, cats: b.cats, used: new Set(), cur: null, ph: 'lobby', players: new Map(), sorted: [], touched: Date.now() };
+    // hide 2 Daily Doubles: never on the first row, never two in one category
+    const spots = []; b.cats.forEach((c, ci) => c.clues.forEach((x, ri) => { if (ri >= 1) spots.push([ci, ri]); }));
+    g.dd = new Set();
+    for (let k = 0; k < 2 && spots.length; k++) {
+      const [ci, ri] = spots[crypto.randomInt(spots.length)]; g.dd.add(ci + '-' + ri);
+      for (let j = spots.length - 1; j >= 0; j--) if (spots[j][0] === ci) spots.splice(j, 1);
+    }
     games.set(g.pin, g); role = 'host'; game = g; latestPin = g.pin;
     cb({ pin: g.pin, hostToken: g.hostToken });
     broadcast(g);
@@ -250,9 +257,11 @@ io.on('connection', sock => {
     if (!isJHost() || game.ph !== 'jboard') return;
     const x = game.cats[ci] && game.cats[ci].clues[ri];
     if (!x || game.used.has(ci + '-' + ri)) return;
-    game.cur = { ci, ri, v: x.v, q: x.q, a: x.a, buzzer: null, winner: null, locked: new Set(), res: {} };
-    game.ph = 'jclue'; broadcast(game);
+    const dd = game.dd.has(ci + '-' + ri);
+    game.cur = { ci, ri, dd, v: dd ? x.v * 2 : x.v, q: x.q, a: x.a, buzzer: null, winner: null, locked: new Set(), res: {} };
+    game.ph = dd ? 'jdd' : 'jclue'; broadcast(game);
   });
+  sock.on('jeop:ddshow', () => { if (isJHost() && game.ph === 'jdd') { game.ph = 'jclue'; broadcast(game); } });
   sock.on('jeop:open', () => { if (isJHost() && game.ph === 'jclue') { game.ph = 'jbuzz'; broadcast(game); } });
   sock.on('jeop:judge', ({ ok } = {}) => {
     if (!isJHost() || game.ph !== 'janswer') return;
@@ -267,7 +276,7 @@ io.on('connection', sock => {
     rank(game); broadcast(game);
   });
   sock.on('jeop:reveal', () => {
-    if (!isJHost() || !['jclue', 'jbuzz', 'janswer'].includes(game.ph)) return;
+    if (!isJHost() || !['jdd', 'jclue', 'jbuzz', 'janswer'].includes(game.ph)) return;
     game.used.add(game.cur.ci + '-' + game.cur.ri); game.cur.buzzer = null; game.ph = 'jreveal'; broadcast(game);
   });
   sock.on('jeop:board', () => {
