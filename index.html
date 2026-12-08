@@ -55,6 +55,7 @@ body.jp{--bg:#060ce9;--bg2:#00067a}
 .cl .k{position:absolute;top:2vw;left:0;right:0;font-size:2vw;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:#f2b84b;text-shadow:.15vw .15vw 0 #000}
 .cl .t{font-family:'Libre Baskerville',Georgia,serif;font-weight:700;font-size:3.9vw;line-height:1.3;text-transform:uppercase;text-shadow:.28vw .28vw 0 #000;text-wrap:balance}
 .cl .bn{margin-top:3vw;font-size:3vw;font-weight:700;text-transform:uppercase;color:#000;background:#f2b84b;padding:.7vw 3vw;border-radius:.4vw}
+.cl .dd{font-weight:700;font-size:12vw;line-height:.95;text-transform:uppercase;color:#f2b84b;text-shadow:.5vw .5vw 0 #000}
 .cl .an{margin-top:3vw;font-size:3.6vw;font-weight:700;text-transform:uppercase;color:#f2b84b;text-shadow:.25vw .25vw 0 #000}
 .pulse{animation:pls .7s ease-in-out infinite alternate}@keyframes pls{to{transform:scale(1.08)}}
 .jblk{background:#060ce9;color:#f2b84b;border:3px solid #f2b84b}
@@ -523,11 +524,12 @@ function jScreen(st){
  if(st.ph==='jboard'){
   J.innerHTML=`<div class="sb" style="--n:${st.cats.length}">${st.cats.map(n=>`<div class="h">${esc(n)}</div>`).join('')}${[0,1,2,3,4].map(r=>st.grid.map(col=>col[r]&&!col[r].used?`<div class="c">${money(col[r].v)}</div>`:'<div class="c u"></div>').join('')).join('')}</div>${strip}`;return}
  if(!c){J.innerHTML='';return}
+ if(st.ph==='jdd'){J.innerHTML=`<div class="cl"><div class="dd pulse">Daily<br>Double!</div></div>${strip}`;return}
  let extra='';
  if(st.ph==='jbuzz')extra='<div class="bn pulse">Buzz in now!</div>';
  else if(st.ph==='janswer')extra=`<div class="bn">${esc(c.buzzer)}</div>`;
  else if(st.ph==='jreveal')extra=c.winner?`<div class="bn">${esc(c.winner)} +${money(c.v)}</div>`:'<div class="bn">No one got it</div>';
- J.innerHTML=`<div class="cl"><div class="k">${esc(c.cat)} · ${money(c.v)}</div><div class="t">${esc(c.q)}</div>${extra}</div>${strip}`;
+ J.innerHTML=`<div class="cl"><div class="k">${c.dd?'Daily Double · ':''}${esc(c.cat)} · ${money(c.v)}</div><div class="t">${esc(c.q)}</div>${extra}</div>${strip}`;
 }
 function jHost(st,S){
  const pl=st.players||[],c=st.cur;
@@ -539,13 +541,14 @@ function jHost(st,S){
   h=`<div class="jgrid" style="--n:${st.cats.length}">${st.cats.map(n=>`<div class="jcat">${esc(n)}</div>`).join('')}${[0,1,2,3,4].map(r=>st.grid.map((col,ci)=>col[r]?`<button type="button" class="jv" data-ci="${ci}" data-ri="${r}" ${col[r].used?'disabled':''}>${col[r].used?'':money(col[r].v)}</button>`:'<div></div>').join('')).join('')}</div>
   <p class="jhint">Tap a value to put that clue on the big screen. ${st.left} left.</p>${jScores(pl,true)}
   <div class="ctl"><button type="button" id="jFin">Final scores</button></div>`;
- }else if(c&&['jclue','jbuzz','janswer','jreveal'].includes(st.ph)){
+ }else if(c&&['jdd','jclue','jbuzz','janswer','jreveal'].includes(st.ph)){
   let mid='',btn='';
-  if(st.ph==='jclue'){mid='<p class="jst">Read the clue out loud, then open the buzzers.</p>';btn='<button type="button" class="pri big" id="jOpen">Open buzzers</button><button type="button" id="jRev">Show answer</button>'}
+  if(st.ph==='jdd'){mid=`<p class="jbz">Daily Double!</p><p class="jst">This clue is worth ${money(c.v)} (double). Build it up, then show the clue.</p>`;btn='<button type="button" class="pri big" id="jDD">Show clue</button>'}
+  else if(st.ph==='jclue'){mid='<p class="jst">Read the clue out loud, then open the buzzers.</p>';btn='<button type="button" class="pri big" id="jOpen">Open buzzers</button><button type="button" id="jRev">Show answer</button>'}
   else if(st.ph==='jbuzz'){mid=`<p class="jst">Buzzers are open…${c.locked?` (${c.locked} locked out)`:''}</p>`;btn='<button type="button" id="jRev">No one got it – show answer</button>'}
   else if(st.ph==='janswer'){mid=`<p class="jbz">${esc(c.buzzer)} buzzed in!</p>`;btn=`<button type="button" class="ok big" id="jOk">✓ Right +${money(c.v)}</button><button type="button" class="no big" id="jNo">✗ Wrong −${money(c.v)}</button>`}
   else{mid=c.winner?`<p class="jst">${esc(c.winner)} got it! +${money(c.v)}</p>`:'<p class="jst">No one got it.</p>';btn='<button type="button" class="pri big" id="jBack">Back to board</button>'}
-  h=`<div class="jhead">${esc(c.cat)} · ${money(c.v)}</div><div class="jq">${esc(c.q)}</div><div class="jans">Answer: <b>${esc(c.a)}</b></div>${mid}<div class="ctl">${btn}</div>${jScores(pl,false)}`;
+  h=`<div class="jhead">${c.dd?'Daily Double · ':''}${esc(c.cat)} · ${money(c.v)}</div>${c.q?`<div class="jq">${esc(c.q)}</div>`:''}<div class="jans">Answer: <b>${esc(c.a)}</b></div>${mid}<div class="ctl">${btn}</div>${jScores(pl,false)}`;
  }else if(st.ph==='jfinal'){
   h=jFinalHTML(pl,st.title)+'<div class="ctl"><button type="button" id="jCopy">Copy results</button><button type="button" class="pri" id="jClose">Close game</button></div>';
  }
@@ -555,7 +558,7 @@ function jHost(st,S){
  S.querySelectorAll('[data-adj]').forEach(b=>b.onclick=()=>sock.emit('jeop:adjust',{id:b.dataset.adj,d:+b.dataset.d}));
  on('jOpen',()=>sock.emit('jeop:open'));on('jRev',()=>sock.emit('jeop:reveal'));
  on('jOk',()=>sock.emit('jeop:judge',{ok:true}));on('jNo',()=>sock.emit('jeop:judge',{ok:false}));
- on('jBack',()=>sock.emit('jeop:board'));on('jClose',hostClose);
+ on('jBack',()=>sock.emit('jeop:board'));on('jDD',()=>sock.emit('jeop:ddshow'));on('jClose',hostClose);
  on('jFin',()=>{if(Date.now()-jFinArm>3000){jFinArm=Date.now();return toast('Tap Final scores again to end the board')}sock.emit('jeop:final')});
  on('jCopy',async()=>{const t=`${st.title} results\n`+pl.map(p=>`${p.rank}. ${p.name} - ${money(p.score)}`).join('\n');try{await navigator.clipboard.writeText(t);toast('Results copied')}catch(e){toast('Could not copy here')}});
 }
@@ -568,7 +571,8 @@ function jPlay(st,S){
   <div class="board" style="margin-top:6px">${top.slice(0,3).map((t,i)=>`<div class="lr"><span class="r">${i+1}</span><span class="nm">${esc(t[0])}</span><span>${money(t[1])}</span></div>`).join('')}</div><div class="ctl"><button type="button" id="pHome">Home</button></div>`;
   $('#pHome').onclick=playStop;return}
  if(!c){S.innerHTML='';return}
- const head=`<p style="font-weight:800;margin:0">${esc(c.cat)} · ${money(c.v)}</p><p class="pq" style="margin:0">${esc(c.q)}</p>`;
+ if(st.ph==='jdd'){S.innerHTML=`<h2 class="big" style="color:#f2b84b">Daily Double!</h2><p style="font-size:19px;font-weight:700">This clue is worth ${money(c.v)}. Get ready to buzz…</p>`;return}
+ const head=`<p style="font-weight:800;margin:0">${c.dd?'Daily Double · ':''}${esc(c.cat)} · ${money(c.v)}</p><p class="pq" style="margin:0">${esc(c.q)}</p>`;
  if(st.ph==='jclue'){S.innerHTML=head+'<button type="button" class="buzz" disabled>Get ready…</button>';return}
  if(st.ph==='jbuzz'){
   if(!st.canBuzz){S.innerHTML=head+'<div class="res bad"><h2 class="big">Locked out</h2><p style="font-weight:700;margin:8px 0 0">You already tried this clue.</p></div>';return}
