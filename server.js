@@ -63,6 +63,7 @@ function rank(g) {
 function remaining(g) { return g.ph === 'q' ? Math.max(0, g.endsAt - Date.now()) : 0; }
 
 function hostView(g) {
+  if (g.kind === 'jeop') return jHostView(g);
   const q = g.q;
   return {
     pin: g.pin, title: g.title, ph: g.ph, qi: g.qi, n: g.qs.length,
@@ -73,6 +74,7 @@ function hostView(g) {
   };
 }
 function screenView(g) { // what the big screen shows: never the right answer before the reveal
+  if (g.kind === 'jeop') return jScreenView(g);
   const v = hostView(g);
   if (v.q) v.q = { ...v.q, k: g.q.c.length, c: (g.ph === 'reveal' || g.ph === 'board') ? g.q.c : [] };
   v.players = v.players.map(p => ({ ...p, id: '' }));
@@ -84,6 +86,7 @@ function toScreens(g) {
   if (g.pin === latestPin) io.to('screen:latest').emit('screen:state', v);
 }
 function playerView(g, p) {
+  if (g.kind === 'jeop') return jPlayerView(g, p);
   const q = g.q, reveal = g.ph === 'reveal' || g.ph === 'board';
   return {
     pin: g.pin, title: g.title, ph: g.ph, qi: g.qi, n: g.qs.length,
@@ -104,6 +107,44 @@ let hostOnlyTimer = new Map();
 function hostUpdateSoon(g) { // cheap, throttled host refresh while answers stream in
   if (hostOnlyTimer.has(g.pin)) return;
   hostOnlyTimer.set(g.pin, setTimeout(() => { hostOnlyTimer.delete(g.pin); if (g.hostSock) io.to(g.hostSock).emit('host:state', hostView(g)); toScreens(g); }, 150));
+}
+
+// ---------- Jeopardy-style board game ----------
+function sanitizeBoard(b) {
+  const cats = (Array.isArray(b?.cats) ? b.cats : []).slice(0, 6).map(c => ({
+    name: clean(c?.name, 40) || 'Category',
+    clues: (Array.isArray(c?.clues) ? c.clues : []).slice(0, 5)
+      .map((x, r) => ({ v: Math.max(0, Math.min(100000, Math.trunc(+x?.v || (r + 1) * 200))), q: clean(x?.q, 220), a: clean(x?.a, 120) }))
+      .filter(x => x.q && x.a),
+  })).filter(c => c.clues.length);
+  return { title: clean(b?.title, 60) || 'Board game', cats };
+}
+function jLeft(g) { let n = 0; g.cats.forEach((c, ci) => c.clues.forEach((x, ri) => { if (!g.used.has(ci + '-' + ri)) n++; })); return n; }
+function jCur(g, withAnswer) {
+  const c = g.cur; if (!c) return null;
+  const b = c.buzzer && g.players.get(c.buzzer), w = c.winner && g.players.get(c.winner);
+  return { cat: g.cats[c.ci].name, v: c.v, q: c.q, a: withAnswer ? c.a : null, buzzer: b ? b.name : null, winner: w ? w.name : null, locked: c.locked.size };
+}
+function jBase(g) {
+  return { kind: 'jeop', pin: g.pin, title: g.title, ph: g.ph, cats: g.cats.map(c => c.name),
+    grid: g.cats.map((c, ci) => c.clues.map((x, ri) => ({ v: x.v, used: g.used.has(ci + '-' + ri) }))), left: jLeft(g) };
+}
+function jHostView(g) {
+  return { ...jBase(g), cur: jCur(g, true),
+    players: g.sorted.map(p => ({ id: p.id, name: p.name, score: p.score, rank: p.rank, on: p.on })) };
+}
+function jScreenView(g) { // never shows the answer before the host reveals it
+  const v = jHostView(g);
+  v.cur = jCur(g, g.ph === 'jreveal');
+  v.players = v.players.map(p => ({ ...p, id: '' }));
+  return v;
+}
+function jPlayerView(g, p) {
+  const c = g.cur;
+  return { ...jBase(g), grid: null, cur: jCur(g, g.ph === 'jreveal'),
+    canBuzz: g.ph === 'jbuzz' && !!c && !c.locked.has(p.id), meBuzzer: !!c && c.buzzer === p.id,
+    me: { name: p.name, score: p.score, rank: p.rank, total: g.players.size, delta: c ? (c.res[p.id] || 0) : 0 },
+    top: g.sorted.slice(0, 5).map(x => [x.name, x.score]) };
 }
 
 // ---------- game flow ----------
@@ -164,13 +205,14 @@ io.on('connection', sock => {
   });
 
   const isHost = () => role === 'host' && game && game.hostSock === sock.id;
-  sock.on('host:start', () => { if (isHost() && (game.ph === 'lobby' || game.ph === 'board')) nextQ(game); });
+  const isQuizHost = () => isHost() && game.kind !== 'jeop';
+  sock.on('host:start', () => { if (isQuizHost() && (game.ph === 'lobby' || game.ph === 'board')) nextQ(game); });
   sock.on('host:next', () => {
-    if (!isHost()) return;
+    if (!isQuizHost()) return;
     if (game.ph === 'reveal') { game.ph = 'board'; broadcast(game); }
     else if (game.ph === 'board' || game.ph === 'lobby') nextQ(game);
   });
-  sock.on('host:skip', () => { if (isHost()) reveal(game); });
+  sock.on('host:skip', () => { if (isQuizHost()) reveal(game); });
   sock.on('host:kick', id => {
     if (!isHost()) return;
     const p = game.players.get(String(id)); if (!p) return;
@@ -179,7 +221,7 @@ io.on('connection', sock => {
     rank(game); broadcast(game); checkAllAnswered(game);
   });
   sock.on('host:again', () => {
-    if (!isHost()) return;
+    if (!isQuizHost()) return;
     clearTimeout(game.timer);
     for (const p of game.players.values()) Object.assign(p, { score: 0, streak: 0, gained: 0, ok: false, ans: null, lastAns: null });
     game.qi = -1; game.q = null; game.ph = 'lobby'; rank(game); broadcast(game);
@@ -191,6 +233,59 @@ io.on('connection', sock => {
     io.to('screen:' + game.pin).emit('screen:state', null);
     if (latestPin === game.pin) { latestPin = null; io.to('screen:latest').emit('screen:state', null); }
     games.delete(game.pin); game = null; role = null;
+  });
+
+  sock.on('jeop:create', (board, cb) => {
+    if (typeof cb !== 'function') return;
+    const b = sanitizeBoard(board);
+    if (!b.cats.length) return cb({ error: 'This board has no clues.' });
+    const g = { kind: 'jeop', pin: newPin(), hostToken: token(), hostSock: sock.id, title: b.title, cats: b.cats, used: new Set(), cur: null, ph: 'lobby', players: new Map(), sorted: [], touched: Date.now() };
+    games.set(g.pin, g); role = 'host'; game = g; latestPin = g.pin;
+    cb({ pin: g.pin, hostToken: g.hostToken });
+    broadcast(g);
+  });
+  const isJHost = () => isHost() && game.kind === 'jeop';
+  sock.on('jeop:start', () => { if (isJHost() && game.ph === 'lobby') { game.ph = 'jboard'; broadcast(game); } });
+  sock.on('jeop:pick', ({ ci, ri } = {}) => {
+    if (!isJHost() || game.ph !== 'jboard') return;
+    const x = game.cats[ci] && game.cats[ci].clues[ri];
+    if (!x || game.used.has(ci + '-' + ri)) return;
+    game.cur = { ci, ri, v: x.v, q: x.q, a: x.a, buzzer: null, winner: null, locked: new Set(), res: {} };
+    game.ph = 'jclue'; broadcast(game);
+  });
+  sock.on('jeop:open', () => { if (isJHost() && game.ph === 'jclue') { game.ph = 'jbuzz'; broadcast(game); } });
+  sock.on('jeop:judge', ({ ok } = {}) => {
+    if (!isJHost() || game.ph !== 'janswer') return;
+    const c = game.cur, p = game.players.get(c.buzzer);
+    if (p) { const d = ok ? c.v : -c.v; p.score += d; c.res[p.id] = (c.res[p.id] || 0) + d; }
+    if (ok) { c.winner = c.buzzer; game.used.add(c.ci + '-' + c.ri); game.ph = 'jreveal'; }
+    else {
+      c.locked.add(c.buzzer); c.buzzer = null;
+      const anyLeft = [...game.players.values()].some(x => x.on && !c.locked.has(x.id));
+      if (anyLeft) game.ph = 'jbuzz'; else { game.used.add(c.ci + '-' + c.ri); game.ph = 'jreveal'; }
+    }
+    rank(game); broadcast(game);
+  });
+  sock.on('jeop:reveal', () => {
+    if (!isJHost() || !['jclue', 'jbuzz', 'janswer'].includes(game.ph)) return;
+    game.used.add(game.cur.ci + '-' + game.cur.ri); game.cur.buzzer = null; game.ph = 'jreveal'; broadcast(game);
+  });
+  sock.on('jeop:board', () => {
+    if (!isJHost() || game.ph !== 'jreveal') return;
+    game.cur = null; game.ph = jLeft(game) ? 'jboard' : 'jfinal'; rank(game); broadcast(game);
+  });
+  sock.on('jeop:final', () => { if (isJHost() && game.ph !== 'lobby') { game.cur = null; game.ph = 'jfinal'; rank(game); broadcast(game); } });
+  sock.on('jeop:adjust', ({ id, d } = {}) => {
+    if (!isJHost()) return;
+    const p = game.players.get(String(id)), n = Math.trunc(+d);
+    if (!p || !n || Math.abs(n) > 100000) return;
+    p.score += n; rank(game); broadcast(game);
+  });
+  sock.on('jeop:buzz', () => {
+    if (role !== 'player' || !game || game.kind !== 'jeop' || !me || !game.players.has(me.id)) return;
+    const c = game.cur;
+    if (game.ph !== 'jbuzz' || !c || c.locked.has(me.id) || c.buzzer) return;
+    c.buzzer = me.id; game.ph = 'janswer'; broadcast(game); // first buzz to reach the server wins
   });
 
   sock.on('screen:watch', ({ pin } = {}) => {
